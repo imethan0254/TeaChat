@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 520" width="640" height="520" role="img" aria-label="聊天室維護中空態圖">
+  <defs>
+    <style>
+      .ink   { fill: none; stroke: #2F3A37; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+      .thin  { fill: none; stroke: #2F3A37; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+      .tea   { fill: none; stroke: #3E9E7A; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+      .fillbg{ fill: #F4F1EA; }
+      .fillw { fill: #FFFFFF; }
+      .dot   { fill: #2F3A37; }
+      .teaf  { fill: #3E9E7A; }
+      .h1    { fill: #2F3A37; font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif; font-weight: 700; }
+      .h2    { fill: #6B756F; font-family: 'Segoe UI', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif; font-weight: 400; }
+    </style>
+  </defs>
+
+  <!-- soft ground shadow -->
+  <ellipse cx="300" cy="372" rx="150" ry="16" fill="#000000" opacity="0.06"/>
+
+  <!-- ===== Big chat-bubble character ===== -->
+  <g>
+    <!-- bubble body -->
+    <path class="fillw" d="M180 130 h240 a44 44 0 0 1 44 44 v120 a44 44 0 0 1 -44 44 h-150 l-46 42 v-42 h-44 a44 44 0 0 1 -44 -44 v-120 a44 44 0 0 1 44 -44 z"/>
+    <path class="ink"   d="M180 130 h240 a44 44 0 0 1 44 44 v120 a44 44 0 0 1 -44 44 h-150 l-46 42 v-42 h-44 a44 44 0 0 1 -44 -44 v-120 a44 44 0 0 1 44 -44 z"/>
+
+    <!-- hard hat (maintenance) -->
+    <path class="fillbg" d="M212 132 a88 88 0 0 1 176 0 z"/>
+    <path class="ink"    d="M212 132 a88 88 0 0 1 176 0"/>
+    <line class="ink" x1="196" y1="132" x2="404" y2="132"/>
+    <path class="ink" d="M300 60 v-14"/>
+    <path class="thin" d="M270 96 v34 M300 90 v40 M330 96 v34"/>
+
+    <!-- face: calm, one eye winking (humor) -->
+    <circle class="dot" cx="268" cy="208" r="6"/>
+    <path class="ink" d="M320 208 q8 -9 16 0"/>   <!-- wink -->
+    <!-- relaxed little smile -->
+    <path class="ink" d="M262 244 q40 26 80 0"/>
+    <!-- rosy cheeks -->
+    <circle class="teaf" cx="250" cy="232" r="5" opacity="0.5"/>
+    <circle class="teaf" cx="352" cy="232" r="5" opacity="0.5"/>
+  </g>
+
+  <!-- ===== Teacup in "hand" (tea break = humor / TeaChat brand) ===== -->
+  <g transform="translate(150 300)">
+    <!-- steam wisps -->
+    <path class="tea" d="M4 -30 q-8 -12 0 -24 q8 -12 0 -24"/>
+    <path class="tea" d="M24 -30 q-8 -12 0 -24 q8 -12 0 -24"/>
+    <!-- cup -->
+    <path class="fillw" d="M-16 0 h56 v14 a28 28 0 0 1 -56 0 z"/>
+    <path class="ink"   d="M-16 0 h56 v14 a28 28 0 0 1 -56 0 z"/>
+    <path class="ink" d="M40 2 a16 16 0 0 1 0 26"/>
+    <!-- saucer -->
+    <path class="ink" d="M-28 34 h80"/>
+  </g>
+
+  <!-- ===== Little gear / wrench signalling "under maintenance" ===== -->
+  <g transform="translate(452 300)">
+    <circle class="fillw" cx="0" cy="0" r="24"/>
+    <circle class="tea" cx="0" cy="0" r="24"/>
+    <circle class="teaf" cx="0" cy="0" r="7"/>
+    <g class="tea">
+      <line x1="0" y1="-24" x2="0" y2="-34"/>
+      <line x1="0" y1="24" x2="0" y2="34"/>
+      <line x1="-24" y1="0" x2="-34" y2="0"/>
+      <line x1="24" y1="0" x2="34" y2="0"/>
+      <line x1="-17" y1="-17" x2="-24" y2="-24"/>
+      <line x1="17" y1="17" x2="24" y2="24"/>
+      <line x1="-17" y1="17" x2="-24" y2="24"/>
+      <line x1="17" y1="-17" x2="24" y2="-24"/>
+    </g>
+  </g>
+
+  <!-- tiny floating "typing…" dots that gave up -->
+  <g>
+    <circle class="dot" cx="470" cy="120" r="4" opacity="0.8"/>
+    <circle class="dot" cx="486" cy="112" r="3" opacity="0.55"/>
+    <circle class="dot" cx="498" cy="106" r="2.5" opacity="0.35"/>
+  </g>
+
+  <!-- ===== Text ===== -->
+  <text class="h1" x="320" y="432" text-anchor="middle" font-size="30">聊天室維護中…</text>
+  <text class="h2" x="320" y="468" text-anchor="middle" font-size="17">工程師先泡杯茶,馬上回來 🍵</text>
+</svg>
