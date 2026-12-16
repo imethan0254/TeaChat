@@ -18,9 +18,26 @@
     "README.md"
   ],
   "sideEffects": false,
+  "keywords": [
+    "usability-testing",
+    "ux-research",
+    "ab-testing",
+    "react",
+    "storybook"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/imethan0254/TeaChat.git",
+    "directory": "packages/ut-model-a"
+  },
+  "homepage": "https://github.com/imethan0254/TeaChat/tree/main/packages/ut-model-a#readme",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "typecheck": "tsc -p tsconfig.build.json --noEmit"
+    "typecheck": "tsc -p tsconfig.build.json --noEmit",
+    "prepublishOnly": "npm run build"
   },
   "peerDependencies": {
     "@qijenchen/design-system": ">=0.1.0-beta",
