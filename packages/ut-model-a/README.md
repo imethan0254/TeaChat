@@ -18,8 +18,19 @@
 
 ```bash
 npm install @imethan0254/ut-model-a
-# peer deps: react, react-dom, @qijenchen/design-system, lucide-react
+# peer deps(需自行安裝):react, react-dom, @qijenchen/design-system, lucide-react
+npm install react react-dom @qijenchen/design-system lucide-react
 ```
+
+### 前置需求(重要)
+
+本引擎的畫面是用 **`@qijenchen/design-system` 的元件 + Tailwind v4 tokens** 畫的,所以消費端專案**必須**具備:
+
+- React 18+(建議 19)
+- **Tailwind v4**,且載入 DS 的 token CSS(`--color-*` / `--space-*` 等)——沒有 token,元件會變成無樣式/破版
+- `@qijenchen/design-system`(public npm 可直接裝)與 `lucide-react`
+
+> 最省事的方式:直接 fork「ds-product-template」,Tailwind + DS tokens 已配好;或在你既有的 DS-based 專案裡安裝本套件。純 HTML / 非 DS 技術棧**不適用**。
 
 ## 你只填這四樣(對外契約)
 
@@ -65,11 +76,15 @@ import { UsabilityTest, UsabilityTestAB } from '@imethan0254/ut-model-a'
 
 | 匯出 | 說明 |
 |---|---|
-| `UsabilityTest({ project, variant, password? })` | 單版本流程 |
-| `UsabilityTestAB({ project, order?, password? })` | A→B 雙版本綜合流程(預設 `order=['A','B']`) |
+| `UsabilityTest({ project, variant, password?, record?, defaultLang?, estimatedMinutes?, submit? })` | 單版本流程 |
+| `UsabilityTestAB({ project, order?, password?, record?, defaultLang?, estimatedMinutes?, submit? })` | 多版本綜合流程(預設 `order=['A','B']`) |
 | `UTProject<A>` / `UTask<A>` / `UTVariant<A>` | 對外型別,`A` = 你的操作事件 union |
+| `counterbalancedOrders(variants)` | 產生平衡順序集合(見下) |
+| `SubmitConfig` | `submit` prop 的型別(`{ url, headers? }`),自動回傳結果到後端 |
 
 `password` 是**選用**的元件層密碼閘門(不傳 = 不擋)。在 Storybook 中**不要**用它(會出現在 Controls 而外洩);請改在 `.storybook/preview.tsx` 用 preview decorator 綁一個 Storybook 維度的密碼(預設 `0000`)—— 這樣鎖在 Storybook 層、不會出現在 story Controls。真正要鎖死(防繞過)請用 Netlify Basic Password(edge 層)。
+
+`submit={{ url, headers }}` 傳入時,摘要頁會自動把結構化結果 POST 到你的後端集中分析(例:Supabase)。不傳 = 只做本地 Excel/文字匯出。
 
 ## 摘要頁自動交付(Excel + 螢幕錄製)
 
