@@ -1,7 +1,7 @@
 # 把 UT 測試引擎發佈到 npm(讓別的專案也能 `npm install`)
 
-讓 `@imethan0254/ut-model-a` 上架公開 npm,之後任何 DS-based 專案都能
-`npm install @imethan0254/ut-model-a` 套用你的測試引擎(套得到、改不到引擎,
+讓 `ut-model-a` 上架公開 npm,之後任何 DS-based 專案都能
+`npm install ut-model-a` 套用你的測試引擎(套得到、改不到引擎,
 所有客製仍在消費端寫 config)。
 
 > 前提:消費端專案必須是 **React 18+ / Tailwind v4 / `@qijenchen/design-system`** 技術棧。
@@ -13,10 +13,8 @@
 ## 一、一次性:npm 帳號 + 登入
 
 1. 沒有 npm 帳號 → 到 [npmjs.com/signup](https://www.npmjs.com/signup) 免費註冊。
-   - scope `@imethan0254` 必須等於你的 npm 使用者名稱(帳號名 = imethan0254),
-     這樣 `@imethan0254/*` 這個 scope 才歸你、才能發佈。
-   - 若你的 npm 帳號名不是 `imethan0254`,把 `package.json` 的 `name` 改成
-     `@<你的npm帳號>/ut-model-a`(README / stories 的 import 也要一起改)。
+   - 套件名稱 `ut-model-a` 不帶 scope(不含個人帳號名,別的 repo 引用時才不會出現個人帳號),
+     任何 npm 帳號都能發第一版;發佈的人就是擁有者,之後只有擁有者能發新版。
 2. 開啟兩步驟驗證(npm 現在發佈預設要求):Account → Two-Factor Auth。
 3. 本機登入:
    ```bash
@@ -38,19 +36,19 @@ cd packages/ut-model-a
 # 3) 版號 +1(修 bug 用 patch;加功能用 minor;破壞性改動用 major)
 npm version patch        # 0.1.0 -> 0.1.1,並自動 commit + tag
 
-# 4) 發佈(scoped 套件要公開;package.json 已設 publishConfig.access=public)
+# 4) 發佈(不帶 scope 的套件預設公開;package.json 也設了 publishConfig.access=public)
 npm publish
 #   prepublishOnly 會自動先跑 build 產 dist,再把 dist + README + package.json 打包上傳
 ```
 
 發佈成功後:
 
-- 套件頁:`https://www.npmjs.com/package/@imethan0254/ut-model-a`
-- 任何人即可 `npm install @imethan0254/ut-model-a@latest`
+- 套件頁:`https://www.npmjs.com/package/ut-model-a`
+- 任何人即可 `npm install ut-model-a@latest`
 - 把 `npm version patch` 產生的 commit / tag 推回 GitHub:`git push && git push --tags`
 
 > **第一次發佈**也是同樣流程(`npm version` 那步可跳過,直接 `npm publish` 送 0.1.0)。
-> 若 `npm publish` 報 **403 / 名稱被佔用**,代表該 scope 不是你的 → 回「一、步驟 1」改 name。
+> 若 `npm publish` 報 **403 / 名稱被佔用**,代表 `ut-model-a` 已被別人先發 → 換一個名稱(`package.json` 的 `name`,import 也要一起改)。
 
 ---
 
@@ -59,7 +57,7 @@ npm publish
 在對方的 DS-based 專案裡:
 
 ```bash
-npm install @imethan0254/ut-model-a
+npm install ut-model-a
 npm install react react-dom @qijenchen/design-system lucide-react   # peer deps
 ```
 
@@ -68,7 +66,7 @@ fork ds-product-template)。接著照 `packages/ut-model-a/README.md` 寫 `UTPro
 config + variant adapter,然後:
 
 ```tsx
-import { UsabilityTest, UsabilityTestAB } from '@imethan0254/ut-model-a'
+import { UsabilityTest, UsabilityTestAB } from 'ut-model-a'
 
 <UsabilityTestAB project={project} order={['A','B','C']} record submit={utSubmit} />
 ```
@@ -83,9 +81,9 @@ import { UsabilityTest, UsabilityTestAB } from '@imethan0254/ut-model-a'
 對方要拿新版引擎:
 
 ```bash
-npm update @imethan0254/ut-model-a          # 依 ^ 範圍拉最新
+npm update ut-model-a          # 依 ^ 範圍拉最新
 # 或指定版本
-npm install @imethan0254/ut-model-a@0.2.0
+npm install ut-model-a@0.2.0
 ```
 
 因為消費端只寫 config、不 fork 引擎,升級不會覆蓋他們的測試內容。
@@ -97,10 +95,10 @@ npm install @imethan0254/ut-model-a@0.2.0
 | 狀況 | 解法 |
 |---|---|
 | `npm publish` 要 OTP | 開了 2FA 就會問,輸入 app 的 6 碼即可 |
-| 403 Forbidden | scope `@imethan0254` 非你帳號 → 改 `name` 成你自己的 scope |
+| 403 Forbidden | 名稱已被別人佔用,或你不是這個套件的擁有者 → 換名稱,或用擁有者帳號發 |
 | 消費端裝完畫面破版 | 少了 Tailwind v4 / DS token CSS;確認專案有載入 DS tokens |
 | 想先不上公開 npm | 改用 `npm pack` 產 `.tgz` 丟給對方 `npm install ./xxx.tgz`;或發到 GitHub Packages(改 `publishConfig.registry`) |
-| 想撤回剛發錯的版本 | 72 小時內 `npm unpublish @imethan0254/ut-model-a@<版本>`(逾時不可 unpublish,只能發新版) |
+| 想撤回剛發錯的版本 | 72 小時內 `npm unpublish ut-model-a@<版本>`(逾時不可 unpublish,只能發新版) |
 
 ---
 

@@ -1,6 +1,6 @@
 # 套用「易用性測試模型 A」到你的 prototype
 
-本 repo 內建一套可重用的 A/B(/C)易用性測試引擎 `@imethan0254/ut-model-a`(在 `packages/ut-model-a/`)。
+本 repo 內建一套可重用的 A/B(/C)易用性測試引擎 `ut-model-a`(在 `packages/ut-model-a/`)。
 **引擎是鎖定的(等同 design system,改不到)**;你只需要寫「一個 adapter + 一支 story」就能把它套到自己的 prototype。
 
 ---
@@ -62,7 +62,7 @@ A→B→C 多版流程 · 懸浮任務面板 · **依實際操作判定成敗** 
 ## 對外契約(你只填這些,引擎負責其餘)
 
 ```ts
-import { UsabilityTest, UsabilityTestAB, type UTProject } from '@imethan0254/ut-model-a'
+import { UsabilityTest, UsabilityTestAB, type UTProject } from 'ut-model-a'
 
 type MyAction = { type: 'open-room' } | { type: 'submit' } // 你的 prototype 吐的操作事件
 

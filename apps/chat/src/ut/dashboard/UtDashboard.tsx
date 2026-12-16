@@ -5,7 +5,7 @@
 // 本地 Storybook 沒 function → 可傳 `rows` prop 直接餵資料(見 sampleData.ts / stories)。
 //
 // 視覺:控制項用 DS primitive(Button / Select / Notice / Tabs);stat 卡片 / 成功率長條 / 表格
-// 沿用 @imethan0254/ut-model-a 引擎既有的 token 視覺語言(inline CSS var + tailwind layout),
+// 沿用 ut-model-a 引擎既有的 token 視覺語言(inline CSS var + tailwind layout),
 // 與 sibling UT code 一致。
 
 import { Fragment, useEffect, useMemo, useState } from 'react'

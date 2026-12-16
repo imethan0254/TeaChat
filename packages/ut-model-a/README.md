@@ -1,4 +1,4 @@
-# @imethan0254/ut-model-a
+# ut-model-a
 
 **易用性測試模型 A** — 一個版本鎖定、可重用的 A/B(/C)易用性測試引擎。
 使用者可以拿它套自己的 prototype,**改不到引擎本體**,只填「測試目標 + 任務 + 變體」。
@@ -17,7 +17,7 @@
 ## 安裝
 
 ```bash
-npm install @imethan0254/ut-model-a
+npm install ut-model-a
 # peer deps(需自行安裝):react, react-dom, @qijenchen/design-system, lucide-react
 npm install react react-dom @qijenchen/design-system lucide-react
 ```
@@ -35,7 +35,7 @@ npm install react react-dom @qijenchen/design-system lucide-react
 ## 你只填這四樣(對外契約)
 
 ```ts
-import type { UTProject } from '@imethan0254/ut-model-a'
+import type { UTProject } from 'ut-model-a'
 
 type MyAction = { type: 'open-room' } | { type: 'submit' } // 你的 prototype 吐的操作事件
 
@@ -66,7 +66,7 @@ const project: UTProject<MyAction> = {
 ## 跑起來
 
 ```tsx
-import { UsabilityTest, UsabilityTestAB } from '@imethan0254/ut-model-a'
+import { UsabilityTest, UsabilityTestAB } from 'ut-model-a'
 
 <UsabilityTestAB project={project} order={['A', 'B']} /> // A→B 綜合
 <UsabilityTest project={project} variant="A" />                          // 只測單版
@@ -155,7 +155,7 @@ const project: UTProject<MyAction> = {
 `counterbalancedOrders(variants)` 產生 cyclic Latin square 的順序集合(每版在每位置各一次),每個順序做成一支綜合 story 即可平衡 order bias:
 
 ```ts
-import { counterbalancedOrders } from '@imethan0254/ut-model-a'
+import { counterbalancedOrders } from 'ut-model-a'
 counterbalancedOrders(['A', 'B'])      // [['A','B'], ['B','A']]
 counterbalancedOrders(['A', 'B', 'C']) // [['A','B','C'], ['B','C','A'], ['C','A','B']]
 // 各順序:<UsabilityTestAB project={p} order={ord} record />

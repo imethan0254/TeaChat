@@ -1,5 +1,5 @@
 // UT 結果 dashboard — 資料型別。
-// 對齊 @imethan0254/ut-model-a 送到 Supabase 的 ResultPayload 形狀(見 packages/ut-model-a/src/index.tsx
+// 對齊 ut-model-a 送到 Supabase 的 ResultPayload 形狀(見 packages/ut-model-a/src/index.tsx
 // 的 SingleResultScreen / CombinedResultScreen payload 組裝),以及 docs/ut-results-supabase.md 的表結構。
 // 這裡故意用寬鬆型別 + 防呆解析(analytics.ts),因為 jsonb 內容跨版本可能微幅演進。
 

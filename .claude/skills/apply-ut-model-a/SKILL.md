@@ -3,9 +3,9 @@ name: apply-ut-model-a
 description: 把「易用性測試模型 A(A/B/C 易用性測)」套到一個 prototype 上,產出可跑的 Storybook 測試。當使用者說「我想用測試模型 A 套到某個 prototype」「幫某某的 prototype 建一個 A/B 易用性測試」「set up usability test for this prototype」時使用。需要 prototype 的原始碼在 repo 內(光有 Netlify 網址不夠)。
 ---
 
-# 套用測試模型 A(@imethan0254/ut-model-a)
+# 套用測試模型 A(ut-model-a)
 
-把鎖定的測試引擎 `@imethan0254/ut-model-a` 套到一個 prototype,長出一個可跑的 A/B(/C)易用性測試 story。**引擎本體不改**,你只產出 config(目標 + 任務 + 變體 adapter)。
+把鎖定的測試引擎 `ut-model-a` 套到一個 prototype,長出一個可跑的 A/B(/C)易用性測試 story。**引擎本體不改**,你只產出 config(目標 + 任務 + 變體 adapter)。
 
 ## 鐵則(每次都要遵守)
 
@@ -16,7 +16,7 @@ description: 把「易用性測試模型 A(A/B/C 易用性測)」套到一個 pr
 ## 0. 前置確認(缺一不可)
 
 1. **prototype 原始碼在 repo 裡**(React 元件,Claude 讀得到、改得到)。只有部署網址 → 無法埋操作事件、無法可靠生變體;請先把原始碼放進 repo(或用 `npm run create-app` 起一個)。
-2. 套件已安裝:`@imethan0254/ut-model-a` 在 `package.json`。monorepo 內透過 vite/tsconfig alias 直接讀 source。
+2. 套件已安裝:`ut-model-a` 在 `package.json`。monorepo 內透過 vite/tsconfig alias 直接讀 source。
 3. **不要修改 `packages/ut-model-a/`** —— 那是鎖定的模型。所有客製都在消費端(`apps/<app>/src/...`)。
 
 ## 1. 跟使用者釐清(問完才動手)
@@ -47,7 +47,7 @@ export type MyAction =
 `apps/<app>/src/ut/<name>Adapter.tsx`:
 ```tsx
 import App, { type MyVariantConfig, type MyAction } from '../App'
-import type { UTVariant } from '@imethan0254/ut-model-a'
+import type { UTVariant } from 'ut-model-a'
 
 export type { MyAction } from '../App'
 
@@ -61,7 +61,7 @@ export function myVariant(label: string, config: MyVariantConfig): UTVariant<MyA
 `apps/<app>/src/ut/<name>.stories.tsx`:
 ```tsx
 import type { Meta, StoryObj } from '@storybook/react'
-import { UsabilityTest, UsabilityTestAB, type UTProject } from '@imethan0254/ut-model-a'
+import { UsabilityTest, UsabilityTestAB, type UTProject } from 'ut-model-a'
 import { myVariant, type MyAction } from './<name>Adapter'
 
 const project: UTProject<MyAction> = {
@@ -147,4 +147,4 @@ postTestSurvey: [
 
 ## 6. 修改任務
 
-任務、目標、變體都在消費端的 `*.stories.tsx` / `*Adapter.tsx`,隨時可改 —— 改 config 不動引擎。引擎要升級時 `npm update @imethan0254/ut-model-a`。
+任務、目標、變體都在消費端的 `*.stories.tsx` / `*Adapter.tsx`,隨時可改 —— 改 config 不動引擎。引擎要升級時 `npm update ut-model-a`。
