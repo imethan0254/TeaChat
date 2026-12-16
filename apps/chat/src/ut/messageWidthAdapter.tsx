@@ -1,7 +1,7 @@
 // 變體 adapter（消費端,薄薄一層）—— 把 chat prototype 針對「訊息區寬度」的各設計變體
-// 包進鎖定引擎 @imethan0254/ut-model-a 的 UTVariant。引擎不認識 chat,靠這層 + onAction 串接。
+// 包進鎖定引擎 ut-model-a 的 UTVariant。引擎不認識 chat,靠這層 + onAction 串接。
 import App, { type ChatVariantConfig, type ChatAction } from '../App'
-import type { UTVariant, Localized } from '@imethan0254/ut-model-a'
+import type { UTVariant, Localized } from 'ut-model-a'
 
 // 讓 story 端能拿到 prototype 自己的 Action union（給 task.check 判定型別用）。
 export type { ChatAction } from '../App'

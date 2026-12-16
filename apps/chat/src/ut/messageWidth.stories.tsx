@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react'
-import { UsabilityTest, UsabilityTestAB, type UTProject } from '@imethan0254/ut-model-a'
+import { UsabilityTest, UsabilityTestAB, type UTProject } from 'ut-model-a'
 import { messageWidthVariant, type ChatAction } from './messageWidthAdapter'
 import { utSubmit } from './utSubmit'
 

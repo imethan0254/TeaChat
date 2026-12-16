@@ -1,4 +1,4 @@
-// 離線預覽用假資料 —— 結構完全比照 @imethan0254/ut-model-a 送到 Supabase 的 combined payload。
+// 離線預覽用假資料 —— 結構完全比照 ut-model-a 送到 Supabase 的 combined payload。
 // 只給 Storybook「Preview(離線)」story 與本地視覺驗證用;正式站台走 Netlify function 讀真資料。
 import type { UTRow } from './types'
 
