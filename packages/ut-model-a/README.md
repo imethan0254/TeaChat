@@ -32,6 +32,14 @@ npm install react react-dom @qijenchen/design-system lucide-react
 
 > 最省事的方式:直接 fork「ds-product-template」,Tailwind + DS tokens 已配好;或在你既有的 DS-based 專案裡安裝本套件。純 HTML / 非 DS 技術棧**不適用**。
 
+## 自動更新(每個 repo 做一次)
+
+```bash
+npx ut-model-a setup   # 在 repo 根目錄執行,再把產生的檔案 commit、push
+```
+
+會裝好 Claude Code 的 `/apply-ut-model-a` skill,以及一支每天執行的 GitHub Actions:更新本套件與 skill → 跑建置 → 通過才推送到預設分支。只會更新到相容版本(`^0.1.x` 不會自動跳到 0.2)。不想自動更新就刪掉 `.github/workflows/update-ut-model.yml`;只想同步 skill 用 `npx ut-model-a sync`。
+
 ## 你只填這四樣(對外契約)
 
 ```ts

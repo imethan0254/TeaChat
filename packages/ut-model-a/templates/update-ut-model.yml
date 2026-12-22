@@ -1,0 +1,45 @@
+# 由 `npx ut-model-a setup` 產生:每天自動把 ut-model-a 更新到最新相容版本,並同步 skill。
+# 建置失敗就不會推送。想立刻更新:Actions → Update ut-model-a → Run workflow。
+name: Update ut-model-a
+
+on:
+  schedule:
+    - cron: '17 21 * * *' # 台灣時間每天 05:17
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency: update-ut-model
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Update package and skill
+        run: |
+          npm ci
+          npm update ut-model-a
+          npx ut-model-a sync
+          git add -A package.json package-lock.json .claude/skills/apply-ut-model-a
+
+      - name: Verify build
+        run: |
+          if git diff --cached --quiet; then echo "Already up to date"; exit 0; fi
+          npm run build --if-present
+          npm run build-storybook --if-present
+
+      - name: Commit and push
+        run: |
+          if git diff --cached --quiet; then exit 0; fi
+          VERSION=$(node -p "require('./node_modules/ut-model-a/package.json').version")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "chore: update ut-model-a to $VERSION"
+          git push

@@ -13,8 +13,14 @@
       "import": "./dist/index.js"
     }
   },
+  "bin": {
+    "ut-model-a": "bin/ut-model-a.mjs"
+  },
   "files": [
     "dist",
+    "bin",
+    "templates",
+    "skill",
     "README.md"
   ],
   "sideEffects": false,
@@ -37,7 +43,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.build.json --noEmit",
-    "prepublishOnly": "npm run build"
+    "prepack": "npm run build && node -e \"const f=require('fs');f.rmSync('skill',{recursive:true,force:true});f.cpSync('../../.claude/skills/apply-ut-model-a','skill',{recursive:true})\""
   },
   "peerDependencies": {
     "@qijenchen/design-system": ">=0.1.0-beta",

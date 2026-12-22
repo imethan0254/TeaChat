@@ -1,0 +1,42 @@
+# main 上的 UT 引擎或 skill 有變動 → 自動升版並發佈到 npm(Trusted Publishing,不需要 token)。
+# 一次性設定見 docs/publish-ut-model.md。版號:預設 patch +1;要發 minor/major 就先手動改 package.json。
+name: Publish ut-model-a
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/ut-model-a/**'
+      - '.claude/skills/apply-ut-model-a/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm Trusted Publishing(OIDC)
+
+concurrency: publish-ut-model
+
+jobs:
+  publish:
+    if: github.repository == 'imethan0254/TeaChat' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24 # Trusted Publishing 需要 npm >= 11.5.1
+      - run: npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - run: npm run build-storybook
+
+      - name: Set version
+        run: |
+          LOCAL=$(node -p "require('./packages/ut-model-a/package.json').version")
+          LATEST=$(npm view ut-model-a version)
+          NEXT=$(node scripts/next-ut-model-version.mjs "$LOCAL" "$LATEST")
+          echo "repo $LOCAL / npm $LATEST -> publish $NEXT"
+          npm version "$NEXT" -w ut-model-a --no-git-tag-version --allow-same-version
+
+      - name: Publish
+        run: npm publish -w ut-model-a

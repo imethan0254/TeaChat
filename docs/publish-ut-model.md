@@ -10,45 +10,38 @@
 
 ---
 
-## 一、一次性:npm 帳號 + 登入
+## 一、一次性設定(只有套件擁有者能做)
 
-1. 沒有 npm 帳號 → 到 [npmjs.com/signup](https://www.npmjs.com/signup) 免費註冊。
-   - 套件名稱 `ut-model-a` 不帶 scope(不含個人帳號名,別的 repo 引用時才不會出現個人帳號),
-     任何 npm 帳號都能發第一版;發佈的人就是擁有者,之後只有擁有者能發新版。
-2. 開啟兩步驟驗證(npm 現在發佈預設要求):Account → Two-Factor Auth。
-3. 本機登入:
-   ```bash
-   npm login          # 依指示輸入帳號 / 密碼 / OTP;或走瀏覽器 OAuth
-   npm whoami         # 印出你的帳號 = 登入成功
-   ```
+做完之後,改引擎或 skill 只要合併進 `main`,就會自動發佈到 npm,不需要 token、也不用在本機跑指令。
+
+1. **開啟 GitHub Actions**:到 [Actions 頁](https://github.com/imethan0254/TeaChat/actions),
+   按「I understand my workflows, go ahead and enable them」。
+   (本 repo 是 fork,GitHub 預設不執行 workflow;開啟後 `audit.yml` 等既有檢查也會開始跑。)
+2. **讓 npm 信任這個 workflow**:登入 npm → [`ut-model-a` 的 Settings](https://www.npmjs.com/package/ut-model-a/access)
+   → Trusted Publisher → GitHub Actions,填:
+
+   | 欄位 | 值 |
+   |---|---|
+   | Organization or user | `imethan0254` |
+   | Repository | `TeaChat` |
+   | Workflow filename | `publish-ut-model.yml` |
+   | Environment name | 留空 |
+   | Allowed actions | 勾選 **`npm publish`**(預設只允許 `npm stage publish`,不勾會被拒絕) |
+
+3. **發第一次**:Actions → **Publish ut-model-a** → Run workflow。
 
 ---
 
-## 二、發佈(每次出新版都走這幾步)
+## 二、之後每次更新
 
-```bash
-# 1) 確定在 repo 根目錄,拉最新 main
-git checkout main && git pull
+合併進 `main` 就好。`.github/workflows/publish-ut-model.yml` 會在 `packages/ut-model-a/` 或
+`.claude/skills/apply-ut-model-a/` 有變動時:檢查型別與建置 → 決定版號 → 發佈。
 
-# 2) 進套件目錄
-cd packages/ut-model-a
-
-# 3) 版號 +1(修 bug 用 patch;加功能用 minor;破壞性改動用 major)
-npm version patch        # 0.1.0 -> 0.1.1,並自動 commit + tag
-
-# 4) 發佈(不帶 scope 的套件預設公開;package.json 也設了 publishConfig.access=public)
-npm publish
-#   prepublishOnly 會自動先跑 build 產 dist,再把 dist + README + package.json 打包上傳
-```
-
-發佈成功後:
-
-- 套件頁:`https://www.npmjs.com/package/ut-model-a`
-- 任何人即可 `npm install ut-model-a@latest`
-- 把 `npm version patch` 產生的 commit / tag 推回 GitHub:`git push && git push --tags`
-
-> **第一次發佈**也是同樣流程(`npm version` 那步可跳過,直接 `npm publish` 送 0.1.0)。
-> 若 `npm publish` 報 **403 / 名稱被佔用**,代表 `ut-model-a` 已被別人先發 → 換一個名稱(`package.json` 的 `name`,import 也要一起改)。
+- **版號**:預設用 npm 上的最新版 patch +1(0.1.1 → 0.1.2),不會寫回 repo,所以 repo 內的版號可能比 npm 舊。
+- **破壞性改動**:先手動把 `packages/ut-model-a/package.json` 升成 `0.2.0` 再合併。使用端的 `^0.1.x`
+  不會自動跳到 0.2,要各自手動升級,避免他們的測試突然壞掉。
+- 自動發佈失敗時的備案:最新 `main` 上 `cd packages/ut-model-a && npm publish`(需先 `npm login`,
+  且版號要比 npm 上的新)。
 
 ---
 
@@ -76,17 +69,26 @@ import { UsabilityTest, UsabilityTestAB } from 'ut-model-a'
 
 ---
 
-## 四、升級既有消費端
+## 四、使用端自動更新(每個 repo 做一次)
 
-對方要拿新版引擎:
+在使用端 repo 的根目錄:
 
 ```bash
-npm update ut-model-a          # 依 ^ 範圍拉最新
-# 或指定版本
-npm install ut-model-a@0.2.0
+npm update ut-model-a        # 已經裝過舊版的人才需要(0.1.1 起才有下面的指令)
+npx ut-model-a setup
 ```
 
-因為消費端只寫 config、不 fork 引擎,升級不會覆蓋他們的測試內容。
+把產生的檔案 commit、push 到預設分支,之後每天會自動:更新套件與 skill → 跑建置 → 通過才推送到預設分支。
+有接 Netlify Git integration 的 repo 會跟著重新部署。
+
+- 想立刻更新:該 repo 的 Actions → **Update ut-model-a** → Run workflow。
+- 不想自動更新:刪掉 `.github/workflows/update-ut-model.yml`,改成需要時手動 `npm update ut-model-a && npx ut-model-a sync`。
+- `.claude/skills/apply-ut-model-a/` 由套件管理,自己改的內容會在下次更新時被覆蓋。
+- 只支援 npm(要有 `package-lock.json`);fork 來的 repo 要先在 Actions 頁開啟 workflow。
+- 公開 repo 若 60 天沒有任何活動,GitHub 會停用排程,到 Actions 頁重新開啟即可。
+- 預設分支若有保護規則擋住直接推送,自動更新會失敗,要允許 GitHub Actions 推送。
+
+因為使用端只寫 config、不 fork 引擎,更新不會動到他們的測試內容。
 
 ---
 
@@ -94,7 +96,8 @@ npm install ut-model-a@0.2.0
 
 | 狀況 | 解法 |
 |---|---|
-| `npm publish` 要 OTP | 開了 2FA 就會問,輸入 app 的 6 碼即可 |
+| 自動發佈失敗,訊息提到權限或驗證 | 對照「一、步驟 2」的欄位;大小寫要一致,`npm publish` 要勾選 |
+| 手動 `npm publish` 要 OTP | 開了 2FA 就會問,輸入 app 的 6 碼即可 |
 | 403 Forbidden | 名稱已被別人佔用,或你不是這個套件的擁有者 → 換名稱,或用擁有者帳號發 |
 | 消費端裝完畫面破版 | 少了 Tailwind v4 / DS token CSS;確認專案有載入 DS tokens |
 | 想先不上公開 npm | 改用 `npm pack` 產 `.tgz` 丟給對方 `npm install ./xxx.tgz`;或發到 GitHub Packages(改 `publishConfig.registry`) |
@@ -102,9 +105,9 @@ npm install ut-model-a@0.2.0
 
 ---
 
-## 六、備註:發佈內容只含 dist(不含原始碼)
+## 六、備註:發佈內容
 
-`package.json` 的 `files: ["dist","README.md"]` 決定上傳內容 = 編譯後的
-`dist/index.js` + `dist/index.d.ts` + README。原始 `src/` 不會上傳,消費端拿到的是
+`package.json` 的 `files` 決定上傳內容 = 編譯後的 `dist/`、使用端指令 `bin/`、自動更新範本 `templates/`、
+`skill/`(打包時從 `.claude/skills/apply-ut-model-a` 複製)+ README。`src/` 不會打包進套件,消費端拿到的是
 **已鎖定的引擎**,改不到內部實作——符合「套得到、改不到引擎」的設計。
 `npm pack --dry-run` 可在發佈前預覽會打包哪些檔。

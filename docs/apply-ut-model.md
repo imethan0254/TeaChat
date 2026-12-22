@@ -99,4 +99,4 @@ const project: UTProject<MyAction> = {
 
 - **埋操作事件是唯一需要動 prototype 本體的地方**:在互動處呼叫 `onAction({ type: '...' })`,任務 `check(actions)` 才判定得了成敗。沒埋的話 skill 會引導你加。
 - **螢幕錄製**:`record` 啟用時,測試開始會跳「分享畫面」授權框(瀏覽器強制,不能自動);建議用 **Chrome / Edge**。摘要頁的 toast 只通知、不附按鈕(網頁無法開啟作業系統的下載資料夾)。
-- **目前是 monorepo 內共用**(透過 workspace),套件尚未發佈到 npm。所以「套用」= 在這個 repo 裡新增 app。若要讓完全獨立的 repo 也能 `npm install`,需先把套件 publish 出去。
+- **別的 repo 也能用**:套件已在 npm,執行 `npm install ut-model-a && npx ut-model-a setup`,之後引擎和 skill 都會自動更新(見 `docs/publish-ut-model.md`)。

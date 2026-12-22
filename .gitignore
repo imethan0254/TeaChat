@@ -41,3 +41,6 @@ coverage/
 # Netlify CLI per-user state(`netlify link` / `setup:netlify` 產生,含 site id /
 # auth — 必 per-user 不可共享)
 .netlify/
+
+# 打包時從 .claude/skills 複製進 npm 套件(SSOT 在 .claude/skills/apply-ut-model-a)
+packages/ut-model-a/skill/
