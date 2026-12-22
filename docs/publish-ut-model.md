@@ -61,11 +61,10 @@ config + variant adapter,然後:
 ```tsx
 import { UsabilityTest, UsabilityTestAB } from 'ut-model-a'
 
-<UsabilityTestAB project={project} order={['A','B','C']} record submit={utSubmit} />
+<UsabilityTestAB project={project} order={['A','B','C']} record />
 ```
 
-想共用同一個結果收集庫 → 把 `submit` 指到同一個 Supabase(見 `docs/ut-results-supabase.md`),
-用 `test_id` 區分不同測試即可,不必每個測試各建一張表。
+結果不會送到任何後端,受測者在摘要頁拿到 Excel 後交回給你。
 
 ---
 

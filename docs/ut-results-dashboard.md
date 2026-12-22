@@ -1,5 +1,7 @@
 # UT 結果 Dashboard(可分享 + 可導出)
 
+> **2026-12-22 起不再有新資料**:引擎已停止上傳結果,dashboard 只會顯示停用前收到的舊資料。
+
 把 `ut_results`(受測者跑完自動上傳的結構化結果,見 `ut-results-supabase.md`)做成一個
 **掛在 Netlify 密碼後面、給 PM / designer / QA 看的可分享儀表板**,並提供 4 種導出。
 

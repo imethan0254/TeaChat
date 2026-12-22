@@ -84,15 +84,14 @@ import { UsabilityTest, UsabilityTestAB } from 'ut-model-a'
 
 | 匯出 | 說明 |
 |---|---|
-| `UsabilityTest({ project, variant, password?, record?, defaultLang?, estimatedMinutes?, submit? })` | 單版本流程 |
-| `UsabilityTestAB({ project, order?, password?, record?, defaultLang?, estimatedMinutes?, submit? })` | 多版本綜合流程(預設 `order=['A','B']`) |
+| `UsabilityTest({ project, variant, password?, record?, defaultLang?, estimatedMinutes? })` | 單版本流程 |
+| `UsabilityTestAB({ project, order?, password?, record?, defaultLang?, estimatedMinutes? })` | 多版本綜合流程(預設 `order=['A','B']`) |
 | `UTProject<A>` / `UTask<A>` / `UTVariant<A>` | 對外型別,`A` = 你的操作事件 union |
 | `counterbalancedOrders(variants)` | 產生平衡順序集合(見下) |
-| `SubmitConfig` | `submit` prop 的型別(`{ url, headers? }`),自動回傳結果到後端 |
 
 `password` 是**選用**的元件層密碼閘門(不傳 = 不擋)。在 Storybook 中**不要**用它(會出現在 Controls 而外洩);請改在 `.storybook/preview.tsx` 用 preview decorator 綁一個 Storybook 維度的密碼(預設 `0000`)—— 這樣鎖在 Storybook 層、不會出現在 story Controls。真正要鎖死(防繞過)請用 Netlify Basic Password(edge 層)。
 
-`submit={{ url, headers }}` 傳入時,摘要頁會自動把結構化結果 POST 到你的後端集中分析(例:Supabase)。不傳 = 只做本地 Excel/文字匯出。
+**結果不會送到任何後端**:只在受測者的瀏覽器產生 Excel / 文字匯出(錄影版另有 webm)。舊版的 `submit` prop 已停用,傳了也沒作用。
 
 ## 摘要頁自動交付(Excel + 螢幕錄製)
 
