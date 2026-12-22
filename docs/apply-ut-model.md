@@ -36,11 +36,12 @@
 - 測試目標(一句話)
 - 要比哪幾版、每版設計差在哪(A = 基底、B = …、C = …)
 - 任務清單 + 每個任務「做對」的定義(對應哪個操作)
-- 要不要問卷(SEQ / 開放題)、要不要螢幕錄製
+- 要不要問卷(SEQ / 開放題)
+- 要產生哪些測試連結(可複選):**錄影版** / **不錄影版**,只會產出你勾選的
 
 ### 4. Claude 自動產生兩個檔(之後可隨時改)
 - `apps/<name>/src/ut/<name>Adapter.tsx` — 把你的 prototype 包成變體,並吐 `onAction` 操作事件
-- `apps/<name>/src/ut/<name>.stories.tsx` — `UTProject`:目標 / 任務 / 變體 / 問卷;綜合 story 加 `record` 開啟錄製
+- `apps/<name>/src/ut/<name>.stories.tsx` — `UTProject`:目標 / 任務 / 變體 / 問卷;錄影版的 story 會加 `record`,不錄影版不加
 
 ### 5. 本機驗證 + 改任務
 - `npm run storybook` → 打開 `UT/<你的測試>` → 跑一遍,確認任務判定、問卷、錄影都正確
@@ -48,7 +49,7 @@
 
 ### 6. 上線分享
 - 開 PR → merge `main` → Netlify 自動 deploy
-- 拿到 `...--combined-ab` 網址 + Basic Password,私訊受測者
+- 拿到網址(錄影版 `...--combined-ab-recorded`、不錄影版 `...--combined-ab`)+ Basic Password,私訊受測者
 
 ---
 

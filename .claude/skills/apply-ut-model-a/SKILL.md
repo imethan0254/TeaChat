@@ -26,6 +26,14 @@ description: 把「易用性測試模型 A(A/B/C 易用性測)」套到一個 pr
 - 要比幾個版本、各版的**設計差異**是什麼?(A=基底、B=…、C=…)
 - 幾個任務?每個任務「做對」的定義是什麼操作?
 - 測試密碼(預設 `0000`)。
+- **要不要錄影(必問,可複選)**:用 `AskUserQuestion`、`multiSelect: true` 問「要產生哪些測試連結?」。使用者一開始就講明的話直接照做,不用再問。
+
+  | 選項 | 說明(寫進 description) |
+  |---|---|
+  | 錄影版 | 開始時會請受測者分享畫面,錄下畫面 + 講話聲,結束自動下載錄影檔與 Excel |
+  | 不錄影版 | 不會跳出分享畫面;仍會請求麥克風權限做放聲思考逐字稿,結束自動下載 Excel |
+
+  **只產出有勾選的版本**(兩個都勾才產兩份),不要自作主張多產另一種。
 
 ## 2. 讓 prototype 可被測(埋兩個接點)
 
@@ -98,10 +106,17 @@ const meta: Meta<typeof UsabilityTest> = {
 export default meta
 type Story = StoryObj<typeof UsabilityTest>
 
+// 有勾「錄影版」才產:
+export const CombinedABRecorded: Story = {
+  name: '綜合測試 A→B(含結論)· 錄影',
+  render: () => <UsabilityTestAB project={project} order={['A', 'B']} record />,
+}
+// 有勾「不錄影版」才產:
 export const CombinedAB: Story = {
-  name: '綜合測試 A→B(含結論)',
+  name: '綜合測試 A→B(含結論)· 不錄影',
   render: () => <UsabilityTestAB project={project} order={['A', 'B']} />,
 }
+// 單版 story 每版只產一支;只勾「錄影版」時這裡也要加 record,其餘情況不加。
 export const VersionA: Story = { name: '只測版本 A', render: () => <UsabilityTest project={project} variant="A" /> }
 export const VersionB: Story = { name: '只測版本 B', render: () => <UsabilityTest project={project} variant="B" /> }
 ```
@@ -132,7 +147,8 @@ postTestSurvey: [
 ## 4c. 雙語 / 順序平衡 / false-easy(產出時預設套用)
 
 - **雙語**:所有內容欄位(title / goal / instructions / task.title / hint / check 的 reason / variant.label / survey prompt)請用 `{ zh, en }` 提供。測試說明頁自帶語言切換,預設中文。引擎文字已內建 zh/en,SEQ 錨點不給就用內建雙語。
-- **消除順序效應**:用 `counterbalancedOrders(variants)` 產生順序集合,每個順序做成一支綜合 story(例:A→B→C、B→C→A、C→A→B),全部加 `record`。
+- **消除順序效應**:用 `counterbalancedOrders(variants)` 產生順序集合,每個順序做成一支綜合 story(例:A→B→C、B→C→A、C→A→B)。
+- **錄影**:依第 1 步的選擇,錄影版加 `record`、不錄影版不加;兩個都勾時,每個順序各產一支錄影、一支不錄影。命名照第 4 步:錄影版的 export 加 `Recorded` 結尾,story 名稱結尾標「· 錄影」或「· 不錄影」,分享連結時才不會搞混。
 - **false-easy 分析**:只要任務後問卷含 `singleEase`(SEQ),結果頁就會自動標出「做失敗卻自評偏容易」的任務 —— 不需額外設定。
 - **各版本打散排序**:每個 variant 的 config 給不同的 `roomOrderSeed`(或對應你 prototype 的排序 seed),讓清單順序各版不同,避免受測者背順序。check 依 id 不依順序,所以不影響判定。
 - **預計時間**:`UsabilityTest` / `UsabilityTestAB` 可傳 `estimatedMinutes`(預設 15),測試說明頁會顯示「預計作答時間約 N 分鐘」。

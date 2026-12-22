@@ -170,6 +170,6 @@ order by created_at desc;
 
 ## 四、提醒
 
-- **個資**:`tester`(工號姓名)+ 逐字稿屬個資。測試說明頁已可加「結果將回傳供研究分析」告知;資料存在你的 Supabase 專案內,自行控管存取。
+- **個資**:`tester`(工號姓名)+ 逐字稿屬個資。測試說明頁**不會**自動告知受測者結果會回傳,需要告知時寫進該測試的 `instructions`;資料存在你的 Supabase 專案內,自行控管存取。
 - **要連螢幕錄影也集中**:webm 需另接檔案儲存(Supabase **Storage** bucket / Google Drive),把上傳的 URL 也寫進 result —— 那是第二階段,需要時再做。
 - **多個測試共用同一張表**:用 `test_id` 區分即可,不用每個測試各建表。

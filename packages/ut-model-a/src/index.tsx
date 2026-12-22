@@ -43,7 +43,6 @@ const CHROME = {
     recNote: '開始後會請你分享畫面以錄製測試過程(畫面 + 你的講話聲),結束自動下載。',
     nameLabel: '請輸入你的姓名', namePlaceholder: '例如:王小明',
     emailLabel: '公司 email', emailPlaceholder: '例如:xioming@abc.com',
-    consent: '你的測試結果(含填答與操作紀錄)將回傳供研究分析。',
     startBtn: '確認並開始測試',
     noteSingle: (n: number) => <>本次共 <b>{n}</b> 項任務,進行中右下角會出現任務指示框。<b>必須實際完成</b>指定操作才算成功。</>,
     noteCombined: (k: number, label: string, n: number) => <>你會<b>依序體驗 {k} 個版本({label})</b>,每版各 <b>{n}</b> 項任務。全部完成後會看到各版比較與綜合結論。</>,
@@ -124,7 +123,6 @@ const CHROME = {
     recNote: 'You will be asked to share your screen to record the session (screen + your voice); it downloads automatically when you finish.',
     nameLabel: 'Enter your name', namePlaceholder: 'e.g. Wang Xiaoming',
     emailLabel: 'Company email', emailPlaceholder: 'e.g. xioming@abc.com',
-    consent: 'Your results (answers and interaction logs) will be sent back for research analysis.',
     startBtn: 'Confirm & start',
     noteSingle: (n: number) => <>This test has <b>{n}</b> task(s). A task panel appears at the bottom-right while testing. You <b>must actually complete</b> the action for it to count as success.</>,
     noteCombined: (k: number, label: string, n: number) => <>You will <b>go through {k} versions in order ({label})</b>, <b>{n}</b> task(s) each. After all are done you'll see a per-version comparison and overall conclusion.</>,
@@ -1072,11 +1070,6 @@ function IntroScreen({
           onChange={(e) => onEmailChange(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter' && canStart) onStart() }}
         />
-
-        <div className="mt-4 flex items-start gap-2">
-          <Info size={16} className="mt-0.5 shrink-0 text-neutral-6" />
-          <p className="text-neutral-6" style={{ fontSize: 12, lineHeight: '150%' }}>{t.consent}</p>
-        </div>
 
         <Button variant="primary" className="mt-4 w-full" disabled={!canStart} onClick={onStart}>
           {t.startBtn}
