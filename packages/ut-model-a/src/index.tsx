@@ -8,12 +8,18 @@
 //    皆隨語言切換。語言在 intro 選定,整場固定。
 //  - 摘要頁:標記「做失敗卻自評偏容易」的任務(false-easy,值得分析)。
 //  - 多版本綜合流程 + counterbalancedOrders() 產生消除順序效應的測試順序。
+//  - 兩種情境:個人(UsabilityTest / UsabilityTestAB)與團體(UsabilityTestGroup,主持人操作)。
+//
+//  樣式:外部專案的 Tailwind 不掃 node_modules,只有 DS 原始碼也用到的 class 會被產生。
+//  罕見的值(z-[…]、w-[…]、shadow-lg、mt-5…)一律寫 inline style,否則到外部專案會跑版。
+//  inline 的語意色用 var(--primary)、var(--info-subtle) 這層;var(--color-…) 只有灰階(neutral)在外部專案有定義。
 // ════════════════════════════════════════════════════════════════════════════
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button, Input, Textarea, ProgressBar } from '@qijenchen/design-system'
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Button, Checkbox, Input, NumberInput, Textarea, ProgressBar, TooltipProvider } from '@qijenchen/design-system'
 import {
   ClipboardList, Target, Info, FileSpreadsheet, ClipboardCopy, RotateCcw, Check, ArrowRight,
   GripVertical, Move, ChevronDown, ChevronUp, CheckCircle2, XCircle, Mic, Lock, AlertTriangle, Languages, Clock,
+  CalendarDays, PencilLine, Video, VideoOff, type LucideIcon,
 } from 'lucide-react'
 
 // ── i18n:語言 + 可在地化字串 ───────────────────────────────────────────────
@@ -28,6 +34,10 @@ function L(v: Localized | undefined | null, lang: Lang): string {
 
 const LangCtx = createContext<Lang>('zh')
 const useLang = () => useContext(LangCtx)
+/** 引擎最外層:語言 + DS 的 icon 按鈕所需的 TooltipProvider(消費端不一定有)。 */
+function EngineRoot({ lang, children }: { lang: Lang; children: ReactNode }) {
+  return <TooltipProvider><LangCtx.Provider value={lang}>{children}</LangCtx.Provider></TooltipProvider>
+}
 
 // 引擎自身的 UI 文字表(chrome)。
 const CHROME = {
@@ -110,6 +120,34 @@ const CHROME = {
     xCategory: '類別', xQuestion: '題目', xAnswer: '作答', xSurveyTask: (t: string) => `問卷 · ${t}`, xSurveyPost: '問卷 · 整場結束',
     xPerCompare: '逐項比較:', xTaskResults: '任務結果:', xRateOf: (v: string, label: string, rate: number, s: number, t: number) => `版本 ${v}(${label})達成率:${rate}% (${s}/${t})`,
     none: '(無)',
+    // 團體易用性測試(主持人操作)
+    grpBadge: (o: string) => `團體易用性測試 · 版本 ${o}`,
+    grpEstTime: (m: number) => `預計進行約 ${m} 分鐘`,
+    grpRulesTitle: '主持須知',
+    grpRules: [
+      '全程由主持人一人操作畫面,並代大家勾選與記錄意見。',
+      '每一題先讓大家看過畫面、各自想一下,再輪流發言,避免被第一個意見帶著走。',
+      '選項可以複選;需要補充時寫在卡片的「附註」,沒有合適的選項就寫在「其他」。',
+      '隨時可以回上一步修改,已經填的內容會保留。',
+    ],
+    grpRecNote: '開始後會請你分享畫面,錄下畫面與現場聲音,結束自動下載。請先取得所有與會者同意。',
+    grpNoRecNote: '這場測試不錄影、不錄音,只會留下主持人勾選與填寫的內容。',
+    grpHeadcount: '參與人數(選填,不含主持人)', grpHeadcountPh: '例如:6', grpPeople: (n: number) => `${n} 人`,
+    grpStart: '開始團體測試',
+    grpPanel: '主持面板',
+    grpDragHint: '面板擋到畫面?按住這個圖示,用滑鼠拖曳就能移動主持面板;也可以按右上角的箭頭收合。',
+    grpTopic: (i: number, n: number) => `主題 ${i} / ${n}`,
+    grpMulti: '可複選', grpPicked: (n: number) => `已選 ${n} 項`,
+    grpNote: '附註', grpNoteFor: (o: string) => `「${o}」的附註`, grpNotePh: '寫下大家的意見…',
+    grpOther: '其他', grpOtherDesc: '大家提到、但上面沒有的意見', grpOtherPh: '寫下其他意見…',
+    grpBack: '上一步', grpNext: '下一步',
+    grpInterBody: (v: string) => `接著用同樣的問題,帶大家討論版本 ${v}。`,
+    grpWrapUp: '總結討論',
+    grpResultBadge: (o: string) => `團體測試結果 · 版本 ${o}`,
+    grpNonePicked: '(沒有勾選)', grpUnpicked: '未勾選', grpEdit: '返回修改',
+    grpNoticeTitle: '討論結果已下載成 Excel', grpNoticeDesc: '可以再匯出一次,或複製文字貼到會議記錄。',
+    xType: '測試情境', xTypeGroup: '團體易用性測試(主持人操作)', xOrder: '版本順序', xHeadcount: '參與人數(不含主持人)',
+    xTopic: '主題', xOption: '選項', xPicked: '已勾選', xNote: '附註',
   },
   en: {
     langName: 'English',
@@ -175,6 +213,33 @@ const CHROME = {
     xCategory: 'Category', xQuestion: 'Question', xAnswer: 'Answer', xSurveyTask: (t: string) => `Survey · ${t}`, xSurveyPost: 'Survey · Post-test',
     xPerCompare: 'Per-task comparison:', xTaskResults: 'Task results:', xRateOf: (v: string, label: string, rate: number, s: number, t: number) => `Version ${v} (${label}) rate: ${rate}% (${s}/${t})`,
     none: '(none)',
+    grpBadge: (o: string) => `Group usability test · Version ${o}`,
+    grpEstTime: (m: number) => `Planned time: about ${m} minutes`,
+    grpRulesTitle: 'For the facilitator',
+    grpRules: [
+      'You operate the screen throughout, and record selections and comments for the group.',
+      'For each question, let everyone look and think on their own first, then go round the room, so the first opinion does not steer the rest.',
+      'Several options can be selected. Add details in a card\'s note; if nothing fits, use "Other".',
+      'You can go back at any time; everything you entered is kept.',
+    ],
+    grpRecNote: 'You will be asked to share your screen to record the screen and the room audio; it downloads automatically at the end. Get everyone\'s consent first.',
+    grpNoRecNote: 'No video or audio is recorded; only what the facilitator selects and types is kept.',
+    grpHeadcount: 'Number of participants (optional, excluding facilitator)', grpHeadcountPh: 'e.g. 6', grpPeople: (n: number) => `${n}`,
+    grpStart: 'Start group test',
+    grpPanel: 'Facilitator panel',
+    grpDragHint: 'Panel blocking the screen? Press and hold this icon and drag to move it, or collapse it with the arrow at the top right.',
+    grpTopic: (i: number, n: number) => `Topic ${i} / ${n}`,
+    grpMulti: 'Select all that apply', grpPicked: (n: number) => `${n} selected`,
+    grpNote: 'Note', grpNoteFor: (o: string) => `Note for "${o}"`, grpNotePh: 'What did the group say?',
+    grpOther: 'Other', grpOtherDesc: 'Anything the options above do not cover', grpOtherPh: 'Type other comments…',
+    grpBack: 'Back', grpNext: 'Next',
+    grpInterBody: (v: string) => `Next, discuss Version ${v} with the same questions.`,
+    grpWrapUp: 'Wrap-up',
+    grpResultBadge: (o: string) => `Group test result · Version ${o}`,
+    grpNonePicked: '(nothing selected)', grpUnpicked: 'not selected', grpEdit: 'Back to edit',
+    grpNoticeTitle: 'The discussion was downloaded as Excel', grpNoticeDesc: 'Export it again, or copy the text into your meeting notes.',
+    xType: 'Scenario', xTypeGroup: 'Group usability test (facilitator-operated)', xOrder: 'Version order', xHeadcount: 'Participants (excluding facilitator)',
+    xTopic: 'Topic', xOption: 'Option', xPicked: 'Selected', xNote: 'Note',
   },
 } as const
 type Chrome = typeof CHROME['zh']
@@ -245,6 +310,34 @@ export type UTProject<A = unknown> = {
   postTestSurvey?: SurveyQuestion[]
 }
 
+// ── 團體易用性測試(會議中由主持人一人操作、代大家勾選)的設定 ───────────────────
+/** 一張選項卡片。「其他」由引擎自動附加,不用自己列。 */
+export type GroupOption = { id: string; label: Localized; description?: Localized }
+/** 一題一律是可複選的選項卡片,每張卡片都能寫附註(不支援量表)。 */
+export type GroupQuestion = { id: string; prompt: Localized; options: GroupOption[] }
+/** 一個討論主題:主持人先帶大家看某段畫面,再逐題討論。至少要有一題。 */
+export type GroupTopic = {
+  id: string
+  /** 主持人要展示什麼。 */
+  title: Localized
+  /** 給主持人的操作 / 追問提示。 */
+  hint?: Localized
+  questions: GroupQuestion[]
+}
+/** 團體測試的定義。variants 與個人測試共用同一種 adapter。 */
+export type UTGroupProject<A = unknown> = {
+  id: string
+  title: Localized
+  goal: Localized
+  /** 補充的主持須知,接在引擎內建的須知後面。 */
+  instructions?: Localized[]
+  /** 每個版本都會用同一組主題討論一次。 */
+  topics: GroupTopic[]
+  /** 全部版本看完後的總結問題。 */
+  wrapUp?: GroupQuestion[]
+  variants: Record<string, UTVariant<A>>
+}
+
 /** 取某任務的任務後問卷:task 層覆寫優先,否則用 project 預設。 */
 function postTaskQuestionsFor<A>(project: UTProject<A>, task: UTask<A>): SurveyQuestion[] {
   return task.postTask ?? project.postTaskSurvey ?? []
@@ -275,20 +368,24 @@ type VariantRun = {
   taskSurveys: { taskId: string; taskTitle: string; answers: SurveyAnswer[] }[]
 }
 
+// ── 樣式常數(寫 inline 的原因見檔頭)───────────────────────────────────────────
+const SHADOW = '0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)'
+const Z = { panel: 1000, coach: 1001, overlay: 1100, bar: 1200, toast: 1300 }
+
 // ── 小色票 chip ────────────────────────────────────────────────────────────
 type Tone = 'neutral' | 'info' | 'success' | 'warning' | 'error'
 const TONE: Record<Tone, { bg: string; fg: string }> = {
   neutral: { bg: 'var(--color-neutral-3)', fg: 'var(--color-neutral-8)' },
-  info: { bg: 'var(--color-info-subtle)', fg: 'var(--color-info-text)' },
-  success: { bg: 'var(--color-success-subtle)', fg: 'var(--color-success-text)' },
-  warning: { bg: 'var(--color-warning-subtle)', fg: 'var(--color-warning-text)' },
-  error: { bg: 'var(--color-error-subtle)', fg: 'var(--color-error-text)' },
+  info: { bg: 'var(--info-subtle)', fg: 'var(--info-text)' },
+  success: { bg: 'var(--success-subtle)', fg: 'var(--success-text)' },
+  warning: { bg: 'var(--warning-subtle)', fg: 'var(--warning-text)' },
+  error: { bg: 'var(--error-subtle)', fg: 'var(--error-text)' },
 }
 function Chip({ tone = 'neutral', children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-[4px] px-1.5 py-0.5 ${className ?? ''}`}
-      style={{ backgroundColor: TONE[tone].bg, color: TONE[tone].fg, fontSize: 11, fontWeight: 600, lineHeight: '130%' }}
+      className={`inline-flex items-center px-1.5 py-0.5 ${className ?? ''}`}
+      style={{ borderRadius: 4, whiteSpace: 'nowrap', backgroundColor: TONE[tone].bg, color: TONE[tone].fg, fontSize: 11, fontWeight: 600, lineHeight: '130%' }}
     >
       {children}
     </span>
@@ -300,12 +397,18 @@ function fmtDateTime(d: Date) {
   const p = (n: number) => n.toString().padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
 }
+function fmtDate(d: Date) { return fmtDateTime(d).slice(0, 10) }
 function durationMin(a: Date, b: Date) {
   return Math.max(1, Math.round((b.getTime() - a.getTime()) / 60000))
 }
 function downloadExcel(filename: string, rows: (string | number)[][]) {
-  const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const body = rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  // 手寫內容:換行接成同一格;標成文字格式(Excel 看 mso-number-format、LibreOffice 看 sdnum),
+  // 以「-」「=」開頭才不會被當成公式。
+  const cell = (c: string | number) => typeof c === 'number'
+    ? `<td>${c}</td>`
+    : `<td style="mso-number-format:'\\@'" sdnum="0;0;@">${esc(c.trim().replace(/\s*\n\s*/g, ' / '))}</td>`
+  const body = rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"/></head><body><table border="1">${body}</table></body></html>`
   const blob = new Blob(['﻿', html], { type: 'application/vnd.ms-excel;charset=utf-8' })
   const url = URL.createObjectURL(blob)
@@ -412,10 +515,10 @@ type ToastMsg = { id: number; text: string }
 function ToastHost({ toasts }: { toasts: ToastMsg[] }) {
   if (!toasts.length) return null
   return (
-    <div className="fixed bottom-28 left-1/2 z-[1300] flex w-[min(92vw,420px)] -translate-x-1/2 flex-col items-stretch gap-2">
+    <div className="fixed flex flex-col items-stretch gap-2" style={{ zIndex: Z.toast, bottom: 112, left: '50%', transform: 'translateX(-50%)', width: 'min(92vw, 420px)' }}>
       {toasts.map((t) => (
-        <div key={t.id} className="flex items-center gap-2 rounded-lg border border-neutral-5 bg-surface px-4 py-2.5 shadow-lg" style={{ fontSize: 13 }}>
-          <Check size={16} className="shrink-0" style={{ color: 'var(--color-success-text)' }} />
+        <div key={t.id} className="flex items-center gap-2 rounded-lg border border-neutral-5 bg-surface px-4 py-2.5" style={{ fontSize: 13, boxShadow: SHADOW }}>
+          <Check size={16} className="shrink-0" style={{ color: 'var(--success-text)' }} />
           <span className="text-neutral-9">{t.text}</span>
         </div>
       ))}
@@ -549,8 +652,8 @@ function FloatingStatus({ variant }: { variant: string }) {
   return (
     <div
       data-draggable
-      className="fixed z-[1000] flex max-w-[260px] cursor-grab select-none items-center gap-1.5 rounded-full border border-neutral-5 bg-surface px-2 py-1 shadow active:cursor-grabbing"
-      style={style}
+      className="fixed flex cursor-grab select-none items-center gap-1.5 rounded-full border border-neutral-5 bg-surface px-2 py-1 active:cursor-grabbing"
+      style={{ zIndex: Z.panel, maxWidth: 260, boxShadow: SHADOW, ...style }}
       {...handlers}
     >
       <GripVertical size={11} className="text-neutral-5" />
@@ -559,7 +662,79 @@ function FloatingStatus({ variant }: { variant: string }) {
   )
 }
 
-// ── 懸浮任務指示視窗 ────────────────────────────────────────────────────────
+// ── 可拖曳、可收合的懸浮面板(個人版任務指示 / 團體版主持面板共用)──────────────
+// 拖曳新手引導:每次進入測試都顯示(同一瀏覽器可能輪流給不同人用),拖過或按「知道了」後
+// 於本次測試期間隱藏。
+function FloatingPanel({
+  title, count, width, dragHint, showHint, onDismissHint, children,
+}: {
+  title: string
+  count: string
+  width: number
+  dragHint: string
+  showHint: boolean
+  onDismissHint: () => void
+  children: ReactNode
+}) {
+  const t = tr(useLang())
+  const [collapsed, setCollapsed] = useState(false)
+  const { style, handlers } = useDraggable({ right: 24, bottom: 24 })
+  // 內容比視窗高時在面板內捲動;拖到下方後可用高度變少,但至少留 320px 可操作。
+  const maxHeight = typeof style.top === 'number' ? `max(320px, calc(100vh - ${style.top + 16}px))` : 'calc(100vh - 48px)'
+
+  return (
+    <div
+      data-draggable
+      className="fixed flex flex-col rounded-xl border border-neutral-5 bg-surface"
+      style={{ zIndex: Z.panel, width: `min(${width}px, calc(100vw - 32px))`, maxHeight, boxShadow: SHADOW, ...style }}
+    >
+      <div
+        className="relative flex shrink-0 cursor-grab items-center gap-2 border-b border-neutral-4 px-3 py-2 active:cursor-grabbing"
+        {...handlers}
+        onPointerDown={(e) => { onDismissHint(); handlers.onPointerDown(e) }}
+      >
+        <span
+          className={`flex h-6 w-6 items-center justify-center rounded-md ${showHint ? 'animate-pulse' : ''}`}
+          style={showHint ? { backgroundColor: 'var(--primary)', color: '#fff' } : undefined}
+          aria-label={dragHint}
+        >
+          <Move size={15} className={showHint ? '' : 'text-neutral-6'} />
+        </span>
+        <ClipboardList size={16} className="text-primary" />
+        <span style={{ fontSize: 13, fontWeight: 600 }} className="text-neutral-9">{title}</span>
+        <Chip className="ml-auto">{count}</Chip>
+        <Button
+          variant="text" size="sm" iconOnly
+          startIcon={collapsed ? ChevronUp : ChevronDown}
+          aria-label={collapsed ? t.expand : t.collapse}
+          onClick={() => setCollapsed((v) => !v)}
+          style={{ height: 24, width: 24, minWidth: 0, padding: 0 }}
+        />
+      </div>
+
+      {showHint && (
+        <div
+          className="absolute rounded-lg p-3"
+          style={{ zIndex: Z.coach, left: 8, top: 46, width: 248, backgroundColor: 'var(--color-neutral-9-opaque, var(--color-neutral-9))', boxShadow: SHADOW }}
+        >
+          <p style={{ fontSize: 12, lineHeight: '155%', color: '#fff' }}>{dragHint}</p>
+          <button
+            type="button"
+            onClick={onDismissHint}
+            className="mt-2 rounded-md px-2.5 py-1"
+            style={{ fontSize: 12, fontWeight: 600, backgroundColor: '#fff', color: 'var(--color-neutral-9)' }}
+          >
+            {t.dragHintGot}
+          </button>
+        </div>
+      )}
+
+      {!collapsed && children}
+    </div>
+  )
+}
+
+// ── 個人版:懸浮任務指示視窗 ──────────────────────────────────────────────────
 function TaskPanel({
   tasks, index, onComplete,
 }: {
@@ -569,62 +744,18 @@ function TaskPanel({
 }) {
   const lang = useLang()
   const t = tr(lang)
-  const [collapsed, setCollapsed] = useState(false)
-  const { style, handlers } = useDraggable({ right: 24, bottom: 24 })
-  // 拖曳新手引導:每次進入測試都顯示(同一瀏覽器可能輪流給不同受測者),
-  // 拖過或按「知道了」後於本次測試期間隱藏。
   const [showHint, setShowHint] = useState(true)
-  function dismissHint() { setShowHint(false) }
-
   const total = tasks.length
   const current = tasks[index]
   const isLast = index >= total - 1
 
   return (
-    <div data-draggable className="fixed z-[1000] w-[320px] rounded-xl border border-neutral-5 bg-surface shadow-lg" style={style}>
-      <div
-        className="relative flex cursor-grab items-center gap-2 border-b border-neutral-4 px-3 py-2 active:cursor-grabbing"
-        {...handlers}
-        onPointerDown={(e) => { dismissHint(); handlers.onPointerDown(e) }}
-      >
-        <span
-          className={`flex h-6 w-6 items-center justify-center rounded-md ${showHint ? 'animate-pulse' : ''}`}
-          style={showHint ? { backgroundColor: 'var(--color-primary)', color: '#fff' } : undefined}
-          aria-label={t.dragHint}
-        >
-          <Move size={15} className={showHint ? '' : 'text-neutral-6'} />
-        </span>
-        <ClipboardList size={16} className="text-primary" />
-        <span style={{ fontSize: 13, fontWeight: 600 }} className="text-neutral-9">{t.taskTitle}</span>
-        <Chip className="ml-auto">{Math.min(index + 1, total)} / {total}</Chip>
-        <Button
-          variant="text" size="sm" iconOnly
-          startIcon={collapsed ? ChevronUp : ChevronDown}
-          aria-label={collapsed ? t.expand : t.collapse}
-          onClick={() => setCollapsed((v) => !v)}
-          className="!h-6 !w-6 !min-w-0 !p-0"
-        />
-      </div>
-
-      {showHint && (
-        <div
-          className="absolute left-2 top-[46px] z-[1001] w-[248px] rounded-lg p-3 shadow-lg"
-          style={{ backgroundColor: 'var(--color-neutral-9)' }}
-        >
-          <p style={{ fontSize: 12, lineHeight: '155%', color: '#fff' }}>{t.dragHint}</p>
-          <button
-            type="button"
-            onClick={dismissHint}
-            className="mt-2 rounded-md px-2.5 py-1"
-            style={{ fontSize: 12, fontWeight: 600, backgroundColor: '#fff', color: 'var(--color-neutral-9)' }}
-          >
-            {t.dragHintGot}
-          </button>
-        </div>
-      )}
-
-      {!collapsed && current && (
-        <div className="px-3 py-3">
+    <FloatingPanel
+      title={t.taskTitle} count={`${Math.min(index + 1, total)} / ${total}`} width={320}
+      dragHint={t.dragHint} showHint={showHint} onDismissHint={() => setShowHint(false)}
+    >
+      {current && (
+        <div className="overflow-y-auto px-3 py-3">
           <ProgressBar value={total ? (index / total) * 100 : 0} height={6} />
           <p className="mt-2" style={{ fontSize: 14, fontWeight: 500, lineHeight: '150%' }}>{L(current.title, lang)}</p>
           {current.hint && (
@@ -636,7 +767,7 @@ function TaskPanel({
           </Button>
         </div>
       )}
-    </div>
+    </FloatingPanel>
   )
 }
 
@@ -667,9 +798,9 @@ function QuestionRenderer({
                 onClick={() => onChange(n)}
                 className="flex h-9 flex-1 items-center justify-center rounded-lg border"
                 style={{
-                  borderColor: selected ? 'var(--color-primary)' : 'var(--color-neutral-5)',
-                  backgroundColor: selected ? 'var(--color-primary)' : 'var(--color-surface)',
-                  color: selected ? 'var(--color-on-emphasis, #fff)' : 'var(--color-neutral-8)',
+                  borderColor: selected ? 'var(--primary)' : 'var(--color-neutral-5)',
+                  backgroundColor: selected ? 'var(--primary)' : 'var(--surface)',
+                  color: selected ? 'var(--on-emphasis, #fff)' : 'var(--color-neutral-8)',
                   fontSize: 13, fontWeight: 600,
                 }}
               >
@@ -746,10 +877,10 @@ function SurveyStep({
   }
 
   const card = (
-    <div className="w-full max-w-[560px] rounded-xl border border-neutral-5 bg-surface p-8 shadow-lg">
+    <div className="w-full rounded-xl border border-neutral-5 bg-surface p-8" style={{ maxWidth: 560, boxShadow: SHADOW }}>
       <Chip tone="info" className="mb-3">{badge}</Chip>
       <h2 className="text-neutral-9" style={{ fontSize: 18, fontWeight: 600, lineHeight: '130%' }}>{title}</h2>
-      <div className="mt-5 space-y-6">
+      <div className="space-y-6" style={{ marginTop: 20 }}>
         {questions.map((q) => (
           <QuestionRenderer key={q.id} q={q} value={values[q.id]} onChange={(v) => setValues((prev) => ({ ...prev, [q.id]: v }))} />
         ))}
@@ -763,8 +894,8 @@ function SurveyStep({
 
   if (presentation === 'overlay') {
     return (
-      <div className="fixed inset-0 z-[1100] overflow-y-auto" style={{ backgroundColor: 'rgba(0,0,0,0.32)' }}>
-        <div className="flex min-h-full w-full items-center justify-center p-6">{card}</div>
+      <div className="fixed inset-0 overflow-y-auto" style={{ zIndex: Z.overlay, backgroundColor: 'rgba(0,0,0,0.32)' }}>
+        <div className="flex w-full items-center justify-center p-6" style={{ minHeight: '100%' }}>{card}</div>
       </div>
     )
   }
@@ -892,8 +1023,26 @@ function RunPhase<A>({ project, variant, onDone }: { project: UTProject<A>; vari
 function CenterScroll({ children }: { children: ReactNode }) {
   return (
     <div className="h-screen w-full overflow-y-auto bg-canvas">
-      <div className="flex min-h-full w-full items-center justify-center p-6">{children}</div>
+      <div className="flex w-full items-center justify-center p-6" style={{ minHeight: '100%' }}>{children}</div>
     </div>
+  )
+}
+
+// ── 兩個版本之間的過場頁 ────────────────────────────────────────────────────
+function Interstitial({ badge, next, body, onNext, onBack }: { badge: string; next: string; body: string; onNext: () => void; onBack?: () => void }) {
+  const t = tr(useLang())
+  return (
+    <CenterScroll>
+      <div className="w-full rounded-xl border border-neutral-5 bg-surface p-8 text-center" style={{ maxWidth: 480, boxShadow: SHADOW }}>
+        <Chip tone="success" className="mb-3">{badge}</Chip>
+        <h2 className="text-neutral-9" style={{ fontSize: 18, fontWeight: 600 }}>{t.nextUp(next)}</h2>
+        <p className="mt-2 text-neutral-7" style={{ fontSize: 13, lineHeight: '150%' }}>{body}</p>
+        <Button variant="primary" className="w-full" style={{ marginTop: 20 }} startIcon={ArrowRight} onClick={onNext}>
+          {t.startVariant(next)}
+        </Button>
+        {onBack && <Button variant="text" className="mt-2 w-full" onClick={onBack}>{t.grpBack}</Button>}
+      </div>
+    </CenterScroll>
   )
 }
 
@@ -908,9 +1057,9 @@ function PasswordGate({ password, lang, onUnlock }: { password: string; lang: La
   }
   return (
     <CenterScroll>
-      <div className="w-full max-w-[400px] rounded-xl border border-neutral-5 bg-surface p-8 text-center shadow-lg">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--color-info-subtle)' }}>
-          <Lock size={22} style={{ color: 'var(--color-info-text)' }} />
+      <div className="w-full rounded-xl border border-neutral-5 bg-surface p-8 text-center" style={{ maxWidth: 400, boxShadow: SHADOW }}>
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full" style={{ backgroundColor: 'var(--info-subtle)' }}>
+          <Lock size={22} style={{ color: 'var(--info-text)' }} />
         </div>
         <h1 className="text-neutral-9" style={{ fontSize: 18, fontWeight: 600 }}>{t.pwTitle}</h1>
         <p className="mt-1 text-neutral-7" style={{ fontSize: 13 }}>{t.pwDesc}</p>
@@ -923,7 +1072,7 @@ function PasswordGate({ password, lang, onUnlock }: { password: string; lang: La
           onChange={(e) => { setVal(e.target.value); setErr(false) }}
           onKeyDown={(e) => { if (e.key === 'Enter') submit() }}
         />
-        {err && <p className="mt-2" style={{ fontSize: 12, color: 'var(--color-error-text)' }}>{t.pwError}</p>}
+        {err && <p className="mt-2" style={{ fontSize: 12, color: 'var(--error-text)' }}>{t.pwError}</p>}
         <Button variant="primary" className="mt-4 w-full" disabled={!val} onClick={submit}>{t.pwEnter}</Button>
       </div>
     </CenterScroll>
@@ -934,7 +1083,7 @@ function PasswordGate({ password, lang, onUnlock }: { password: string; lang: La
 function LangToggle({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => void }) {
   const opts: Lang[] = ['zh', 'en']
   return (
-    <div className="flex items-center gap-1 rounded-lg border border-neutral-5 p-0.5">
+    <div className="flex items-center gap-1 rounded-lg border border-neutral-5" style={{ padding: 2 }}>
       <Languages size={14} className="ml-1 text-neutral-6" />
       {opts.map((o) => {
         const active = lang === o
@@ -946,8 +1095,8 @@ function LangToggle({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => voi
             className="rounded-[6px] px-2 py-1"
             style={{
               fontSize: 12, fontWeight: 600,
-              backgroundColor: active ? 'var(--color-primary)' : 'transparent',
-              color: active ? 'var(--color-on-emphasis, #fff)' : 'var(--color-neutral-7)',
+              backgroundColor: active ? 'var(--primary)' : 'transparent',
+              color: active ? 'var(--on-emphasis, #fff)' : 'var(--color-neutral-7)',
             }}
           >
             {CHROME[o].langName}
@@ -958,7 +1107,57 @@ function LangToggle({ lang, onChange }: { lang: Lang; onChange: (l: Lang) => voi
   )
 }
 
-// ── intro 畫面 ──────────────────────────────────────────────────────────────
+// ── 封面(兩種情境共用外殼;children = 各自的說明列、欄位與開始按鈕)──────────────
+function IntroRow({ icon: Icon, title, children }: { icon: LucideIcon; title?: string; children: ReactNode }) {
+  return (
+    <div className="mt-4 flex items-start gap-2">
+      <Icon size={18} className="mt-0.5 shrink-0 text-primary" />
+      <div className="min-w-0 flex-1 text-neutral-8" style={{ fontSize: 13, lineHeight: '150%' }}>
+        {title && <p style={{ fontWeight: 600 }} className="text-neutral-9">{title}</p>}
+        {children}
+      </div>
+    </div>
+  )
+}
+function IntroShell({
+  title, goal, badge, estTime, rulesTitle, rules, lang, onLangChange, children,
+}: {
+  title: Localized
+  goal: Localized
+  badge: string
+  estTime: string
+  rulesTitle: string
+  rules: string[]
+  lang: Lang
+  onLangChange: (l: Lang) => void
+  children: ReactNode
+}) {
+  const t = tr(lang)
+  return (
+    <CenterScroll>
+      <div className="w-full rounded-xl border border-neutral-5 bg-surface p-8" style={{ maxWidth: 560, boxShadow: SHADOW }}>
+        <div className="mb-3 flex items-center justify-between">
+          <Chip tone="info">{badge}</Chip>
+          <LangToggle lang={lang} onChange={onLangChange} />
+        </div>
+        <h1 className="text-neutral-9" style={{ fontSize: 22, fontWeight: 600, lineHeight: '130%' }}>{L(title, lang)}</h1>
+
+        <div className="mt-2 flex items-center gap-1.5 text-neutral-7" style={{ fontSize: 13 }}>
+          <Clock size={15} className="shrink-0" />
+          <span>{estTime}</span>
+        </div>
+
+        <IntroRow icon={Target} title={t.goal}><p className="mt-0.5">{L(goal, lang)}</p></IntroRow>
+        <IntroRow icon={Info} title={rulesTitle}>
+          <ul className="mt-1 list-disc space-y-1 pl-4">{rules.map((s, i) => <li key={i}>{s}</li>)}</ul>
+        </IntroRow>
+        {children}
+      </div>
+    </CenterScroll>
+  )
+}
+
+// ── 個人版封面 ──────────────────────────────────────────────────────────────
 function IntroScreen({
   project, badge, note, record, estimatedMinutes, tester, email, lang, onLangChange, onTesterChange, onEmailChange, onStart,
 }: {
@@ -978,71 +1177,38 @@ function IntroScreen({
   const t = tr(lang)
   const canStart = tester.trim().length > 0 && email.trim().length > 0
   return (
-    <CenterScroll>
-      <div className="w-full max-w-[560px] rounded-xl border border-neutral-5 bg-surface p-8 shadow-lg">
-        <div className="mb-3 flex items-center justify-between">
-          <Chip tone="info">{badge}</Chip>
-          <LangToggle lang={lang} onChange={onLangChange} />
-        </div>
-        <h1 className="text-neutral-9" style={{ fontSize: 22, fontWeight: 600, lineHeight: '130%' }}>{L(project.title, lang)}</h1>
+    <IntroShell
+      title={project.title} goal={project.goal} badge={badge} estTime={t.estTime(estimatedMinutes)}
+      rulesTitle={t.instructions} rules={project.instructions.map((s) => L(s, lang))} lang={lang} onLangChange={onLangChange}
+    >
+      <IntroRow icon={ClipboardList}><p>{note}</p></IntroRow>
+      <IntroRow icon={Mic}>
+        <p>
+          {t.micNote}
+          {record && <><br />{t.recNote}</>}
+          <br />
+          <span style={{ color: 'var(--warning-text)', fontWeight: 600 }}>{t.envCaveat}</span>
+        </p>
+      </IntroRow>
 
-        <div className="mt-2 flex items-center gap-1.5 text-neutral-7" style={{ fontSize: 13 }}>
-          <Clock size={15} className="shrink-0" />
-          <span>{tr(lang).estTime(estimatedMinutes)}</span>
-        </div>
+      <label className="mt-6 block" style={{ marginBottom: 6, fontSize: 13, fontWeight: 600 }}>{t.nameLabel}</label>
+      <Input
+        placeholder={t.namePlaceholder} value={tester}
+        onChange={(e) => onTesterChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && canStart) onStart() }}
+      />
 
-        <div className="mt-5 flex items-start gap-2">
-          <Target size={18} className="mt-0.5 shrink-0 text-primary" />
-          <div>
-            <p style={{ fontSize: 13, fontWeight: 600 }} className="text-neutral-9">{t.goal}</p>
-            <p className="mt-0.5 text-neutral-8" style={{ fontSize: 13, lineHeight: '150%' }}>{L(project.goal, lang)}</p>
-          </div>
-        </div>
+      <label className="mt-4 block" style={{ marginBottom: 6, fontSize: 13, fontWeight: 600 }}>{t.emailLabel}</label>
+      <Input
+        type="email" placeholder={t.emailPlaceholder} value={email}
+        onChange={(e) => onEmailChange(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Enter' && canStart) onStart() }}
+      />
 
-        <div className="mt-4 flex items-start gap-2">
-          <Info size={18} className="mt-0.5 shrink-0 text-primary" />
-          <div>
-            <p style={{ fontSize: 13, fontWeight: 600 }} className="text-neutral-9">{t.instructions}</p>
-            <ul className="mt-1 list-disc space-y-1 pl-4 text-neutral-8" style={{ fontSize: 13, lineHeight: '150%' }}>
-              {project.instructions.map((s, i) => <li key={i}>{L(s, lang)}</li>)}
-            </ul>
-          </div>
-        </div>
-
-        <div className="mt-4 flex items-start gap-2">
-          <ClipboardList size={18} className="mt-0.5 shrink-0 text-primary" />
-          <p className="text-neutral-8" style={{ fontSize: 13 }}>{note}</p>
-        </div>
-
-        <div className="mt-4 flex items-start gap-2">
-          <Mic size={18} className="mt-0.5 shrink-0 text-primary" />
-          <p className="text-neutral-8" style={{ fontSize: 13 }}>
-            {t.micNote}
-            {record && <><br />{t.recNote}</>}
-            <br />
-            <span style={{ color: 'var(--color-warning-text)', fontWeight: 600 }}>{t.envCaveat}</span>
-          </p>
-        </div>
-
-        <label className="mt-6 block" style={{ fontSize: 13, fontWeight: 600 }}>{t.nameLabel}</label>
-        <Input
-          className="mt-1.5" placeholder={t.namePlaceholder} value={tester}
-          onChange={(e) => onTesterChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && canStart) onStart() }}
-        />
-
-        <label className="mt-4 block" style={{ fontSize: 13, fontWeight: 600 }}>{t.emailLabel}</label>
-        <Input
-          className="mt-1.5" type="email" placeholder={t.emailPlaceholder} value={email}
-          onChange={(e) => onEmailChange(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter' && canStart) onStart() }}
-        />
-
-        <Button variant="primary" className="mt-4 w-full" disabled={!canStart} onClick={onStart}>
-          {t.startBtn}
-        </Button>
-      </div>
-    </CenterScroll>
+      <Button variant="primary" className="mt-4 w-full" disabled={!canStart} onClick={onStart}>
+        {t.startBtn}
+      </Button>
+    </IntroShell>
   )
 }
 
@@ -1054,8 +1220,8 @@ function OutcomeList({ outcomes }: { outcomes: TaskOutcome[] }) {
       {outcomes.map((o, i) => (
         <li key={o.id} className="flex items-start gap-2" style={{ fontSize: 13 }}>
           {o.result === 'success'
-            ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--color-success-text)' }} />
-            : <XCircle size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--color-error-text)' }} />}
+            ? <CheckCircle2 size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--success-text)' }} />
+            : <XCircle size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--error-text)' }} />}
           <div>
             <span className="text-neutral-8">{i + 1}. {o.title} </span>
             <Chip tone={o.result === 'success' ? 'success' : 'error'}>{o.result === 'success' ? t.success : t.fail}</Chip>
@@ -1091,16 +1257,16 @@ function FalseEasySection({ runs }: { runs: VariantRun[] }) {
     .filter((b) => b.items.length > 0)
   if (!blocks.length) return null
   return (
-    <div className="mt-5 rounded-lg border p-4" style={{ borderColor: 'var(--color-warning-text)', backgroundColor: 'var(--color-warning-subtle)' }}>
+    <div className="rounded-lg border p-4" style={{ marginTop: 20, borderColor: 'var(--warning-text)', backgroundColor: 'var(--warning-subtle)' }}>
       <div className="flex items-start gap-2">
-        <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--color-warning-text)' }} />
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--warning-text)' }} />
         <div>
-          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--color-warning-text)' }}>{t.falseEasyHeading}</p>
-          <p className="mt-1" style={{ fontSize: 12, lineHeight: '150%', color: 'var(--color-warning-text)' }}>{t.falseEasyDesc}</p>
+          <p style={{ fontSize: 13, fontWeight: 700, color: 'var(--warning-text)' }}>{t.falseEasyHeading}</p>
+          <p className="mt-1" style={{ fontSize: 12, lineHeight: '150%', color: 'var(--warning-text)' }}>{t.falseEasyDesc}</p>
           {blocks.map((b) => (
             <div key={b.variant} className="mt-2">
-              {runs.length > 1 && <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--color-warning-text)' }}>{t.version} {b.variant}</p>}
-              <ul className="list-disc pl-4" style={{ fontSize: 12, lineHeight: '160%', color: 'var(--color-warning-text)' }}>
+              {runs.length > 1 && <p style={{ fontSize: 12, fontWeight: 600, color: 'var(--warning-text)' }}>{t.version} {b.variant}</p>}
+              <ul className="list-disc pl-4" style={{ fontSize: 12, lineHeight: '160%', color: 'var(--warning-text)' }}>
                 {b.items.map((it, i) => <li key={i}>{t.falseEasyItem(it.taskTitle, it.score, it.scaleMax)}</li>)}
               </ul>
             </div>
@@ -1133,7 +1299,7 @@ function TranscriptBlock({ title, transcript }: { title: string; transcript: str
         <>
           <p className="mt-1 text-neutral-7" style={{ fontSize: 12 }}>{t.digestLabel}</p>
           {digest.length ? (
-            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-neutral-8" style={{ fontSize: 12, lineHeight: '150%' }}>
+            <ul className="mt-1 list-disc space-y-1 pl-4 text-neutral-8" style={{ fontSize: 12, lineHeight: '150%' }}>
               {digest.map((s, i) => <li key={i}>{s}</li>)}
             </ul>
           ) : (
@@ -1142,8 +1308,8 @@ function TranscriptBlock({ title, transcript }: { title: string; transcript: str
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="mt-1.5 text-primary"
-            style={{ fontSize: 12, fontWeight: 500 }}
+            className="text-primary"
+            style={{ marginTop: 6, fontSize: 12, fontWeight: 500 }}
           >
             {open ? t.transcriptCollapse : t.transcriptExpand(transcript.length)}
           </button>
@@ -1162,17 +1328,17 @@ function TranscriptBlock({ title, transcript }: { title: string; transcript: str
 
 // ── 結果頁底部的匯出按鈕 ────────────────────────────────────────────────────
 // 結果頁底部「固定」動作列:交回提醒 + 匯出 Excel / 複製文字 / 重新測試,永遠可見。
-function ResultActionBar({ onExcel, onCopyText, onReset }: { onExcel: () => void; onCopyText: () => void; onReset: () => void }) {
+function ResultActionBar({ onExcel, onCopyText, onReset, title, desc }: { onExcel: () => void; onCopyText: () => void; onReset: () => void; title?: string; desc?: string }) {
   const t = tr(useLang())
   const [copied, setCopied] = useState(false)
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[1200] border-t border-neutral-5 bg-surface" style={{ boxShadow: '0 -2px 10px rgba(0,0,0,0.06)' }}>
-      <div className="mx-auto flex w-full max-w-[680px] flex-wrap items-center gap-3 px-5 py-3">
+    <div className="fixed inset-x-0 bottom-0 border-t border-neutral-5 bg-surface" style={{ zIndex: Z.bar, boxShadow: '0 -2px 10px rgba(0,0,0,0.06)' }}>
+      <div className="mx-auto flex w-full flex-wrap items-center gap-3 px-5 py-3" style={{ maxWidth: 680 }}>
         <div className="flex min-w-0 flex-1 items-start gap-2">
-          <Info size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--color-warning-text)' }} />
+          <Info size={16} className="mt-0.5 shrink-0" style={{ color: 'var(--warning-text)' }} />
           <div className="min-w-0" style={{ fontSize: 12, lineHeight: '140%' }}>
-            <p style={{ fontWeight: 700 }} className="text-neutral-9">{t.noticeSingleTitle}</p>
-            <p className="text-neutral-7">{t.noticeSingleDesc}</p>
+            <p style={{ fontWeight: 700 }} className="text-neutral-9">{title ?? t.noticeSingleTitle}</p>
+            <p className="text-neutral-7">{desc ?? t.noticeSingleDesc}</p>
           </div>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -1194,7 +1360,7 @@ function ResultActionBar({ onExcel, onCopyText, onReset }: { onExcel: () => void
 function ResultShell({ badge, children }: { badge: string; children: ReactNode }) {
   return (
     <CenterScroll>
-      <div className="w-full max-w-[640px] rounded-xl border border-neutral-5 bg-surface p-8 pb-32 shadow-lg">
+      <div className="w-full rounded-xl border border-neutral-5 bg-surface p-8" style={{ maxWidth: 640, paddingBottom: 128, boxShadow: SHADOW }}>
         <Chip tone="info" className="mb-3">{badge}</Chip>
         {children}
       </div>
@@ -1233,7 +1399,7 @@ function SurveySection({ heading, taskSurveys, postTestAnswers }: { heading: str
   const post = postTestAnswers ?? []
   if (!taskSurveys.length && !post.length) return null
   return (
-    <div className="mt-5">
+    <div style={{ marginTop: 20 }}>
       <p className="text-neutral-9" style={{ fontSize: 13, fontWeight: 600 }}>{heading}</p>
       {taskSurveys.map((ts) => (
         <div key={ts.taskId} className="mt-3">
@@ -1304,7 +1470,7 @@ function SingleResultScreen({ project, run, tester, email, postTestAnswers, reco
     <ResultShell badge={t.resultBadgeSingle(run.variant)}>
       <h1 className="text-neutral-9" style={{ fontSize: 22, fontWeight: 600, lineHeight: '130%' }}>{L(project.title, lang)}</h1>
 
-      <div className="mt-5 rounded-lg border border-neutral-4 p-4">
+      <div className="rounded-lg border border-neutral-4 p-4" style={{ marginTop: 20 }}>
         <div className="flex items-baseline gap-2">
           <span style={{ fontSize: 36, fontWeight: 700 }} className="text-primary">{run.rate}%</span>
           <span className="text-neutral-7" style={{ fontSize: 13 }}>{t.successRate(run.successCount, run.total)}</span>
@@ -1312,7 +1478,7 @@ function SingleResultScreen({ project, run, tester, email, postTestAnswers, reco
         <ProgressBar className="mt-2" value={run.rate} height={8} />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-neutral-8" style={{ fontSize: 13 }}>
+      <div className="mt-4 grid grid-cols-2 text-neutral-8" style={{ fontSize: 13, columnGap: 16, rowGap: 8 }}>
         <div><span className="text-neutral-6">{t.tester}:</span> <b>{tester || '—'}</b></div>
         <div><span className="text-neutral-6">{t.emailLabel}:</span> {email || '—'}</div>
         <div><span className="text-neutral-6">{t.version}:</span> {run.variant}({run.variantLabel})</div>
@@ -1320,7 +1486,7 @@ function SingleResultScreen({ project, run, tester, email, postTestAnswers, reco
         <div><span className="text-neutral-6">{t.duration}:</span> {t.durationVal(durationMin(run.startedAt, run.finishedAt))}</div>
       </div>
 
-      <p className="mt-5 text-neutral-9" style={{ fontSize: 13, fontWeight: 600 }}>{t.taskSummary}</p>
+      <p className="text-neutral-9" style={{ marginTop: 20, fontSize: 13, fontWeight: 600 }}>{t.taskSummary}</p>
       <OutcomeList outcomes={run.outcomes} />
 
       <FalseEasySection runs={[run]} />
@@ -1430,7 +1596,7 @@ function CombinedResultScreen({ project, runs, tester, email, postTestAnswers, r
   }
 
   const Stat = ({ run }: { run: VariantRun }) => (
-    <div className="min-w-[150px] flex-1 rounded-lg border border-neutral-4 p-4">
+    <div className="flex-1 rounded-lg border border-neutral-4 p-4" style={{ minWidth: 150 }}>
       <p style={{ fontSize: 13, fontWeight: 600 }} className="text-neutral-9">{t.version} {run.variant}</p>
       <p className="text-neutral-6" style={{ fontSize: 12 }}>{run.variantLabel}</p>
       <div className="mt-2 flex items-baseline gap-2">
@@ -1457,17 +1623,17 @@ function CombinedResultScreen({ project, runs, tester, email, postTestAnswers, r
         {runs.map((r) => <Stat key={r.variant} run={r} />)}
       </div>
 
-      <div className="mt-4 rounded-lg p-4" style={{ backgroundColor: 'var(--color-info-subtle)' }}>
-        <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--color-info-text)' }}>{t.xConclusion}</p>
-        <p className="mt-1" style={{ fontSize: 13, lineHeight: '150%', color: 'var(--color-info-text)' }}>{conclusion}</p>
-        <p className="mt-2" style={{ fontSize: 12, lineHeight: '150%', color: 'var(--color-info-text)' }}>{taNote}</p>
+      <div className="mt-4 rounded-lg p-4" style={{ backgroundColor: 'var(--info-subtle)' }}>
+        <p style={{ fontSize: 13, fontWeight: 600, color: 'var(--info-text)' }}>{t.xConclusion}</p>
+        <p className="mt-1" style={{ fontSize: 13, lineHeight: '150%', color: 'var(--info-text)' }}>{conclusion}</p>
+        <p className="mt-2" style={{ fontSize: 12, lineHeight: '150%', color: 'var(--info-text)' }}>{taNote}</p>
       </div>
 
       <FalseEasySection runs={runs} />
 
       {runs.map((r) => (
         <div key={r.variant}>
-          <p className="mt-5 text-neutral-9" style={{ fontSize: 13, fontWeight: 600 }}>{t.perVariant(r.variant)}</p>
+          <p className="text-neutral-9" style={{ marginTop: 20, fontSize: 13, fontWeight: 600 }}>{t.perVariant(r.variant)}</p>
           <OutcomeList outcomes={r.outcomes} />
           <TranscriptBlock title={t.transcriptTitle(r.variant)} transcript={r.transcript} />
           <SurveySection heading={t.surveyHeading(r.variant)} taskSurveys={r.taskSurveys} />
@@ -1525,7 +1691,7 @@ export function UsabilityTest<A>({ project, variant, password, record = false, d
   } else {
     content = <SingleResultScreen project={project} run={run!} tester={tester} email={email} postTestAnswers={postTest} recording={record && rec.started} recordingBlob={recordingBlob} onReset={() => { setPhase('intro'); setTester(''); setEmail(''); setRun(null); setPostTest([]); setRecordingBlob(null) }} />
   }
-  return <LangCtx.Provider value={lang}>{content}</LangCtx.Provider>
+  return <EngineRoot lang={lang}>{content}</EngineRoot>
 }
 
 // ── 對外:多版本綜合流程(A→B→C…)──────────────────────────────────────────
@@ -1586,21 +1752,388 @@ export function UsabilityTestAB<A>({ project, order = ['A', 'B'], password, reco
     const doneV = order[vIndex]
     const nextV = order[vIndex + 1]
     content = (
-      <CenterScroll>
-        <div className="w-full max-w-[480px] rounded-xl border border-neutral-5 bg-surface p-8 text-center shadow-lg">
-          <Chip tone="success" className="mb-3">{t.variantDone(doneV, vIndex + 1, order.length)}</Chip>
-          <h2 className="text-neutral-9" style={{ fontSize: 18, fontWeight: 600 }}>{t.nextUp(nextV)}</h2>
-          <p className="mt-2 text-neutral-7" style={{ fontSize: 13, lineHeight: '150%' }}>{t.interBody(doneV, nextV)}</p>
-          <Button variant="primary" className="mt-5 w-full" startIcon={ArrowRight} onClick={() => { setVIndex(vIndex + 1); setPhase('run') }}>
-            {t.startVariant(nextV)}
-          </Button>
-        </div>
-      </CenterScroll>
+      <Interstitial
+        badge={t.variantDone(doneV, vIndex + 1, order.length)} next={nextV} body={t.interBody(doneV, nextV)}
+        onNext={() => { setVIndex(vIndex + 1); setPhase('run') }}
+      />
     )
   } else if (phase === 'posttest') {
     content = <SurveyStep badge={t.postTestBadge} title={t.postTestTitle} questions={postTestQs} submitLabel={t.postTestSubmit} onSubmit={(a) => { setPostTest(a); setPhase('done') }} />
   } else {
     content = <CombinedResultScreen project={project} runs={runs} tester={tester} email={email} postTestAnswers={postTest} recording={record && rec.started} recordingBlob={recordingBlob} onReset={reset} />
   }
-  return <LangCtx.Provider value={lang}>{content}</LangCtx.Provider>
+  return <EngineRoot lang={lang}>{content}</EngineRoot>
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// 團體易用性測試:會議中由主持人一人操作 prototype,逐題問大家意見並代為勾選。
+// 沒有成功率與量表;不使用語音辨識。全部內容只留在主持人的瀏覽器與匯出檔。
+// ════════════════════════════════════════════════════════════════════════════
+const OTHER_ID = '__other'
+type GroupPick = { selected: boolean; note: string }
+/** key = 版本/主題/題目;value = 每張卡片的勾選與附註。 */
+type GroupAnswers = Record<string, Record<string, GroupPick>>
+const NO_PICK: GroupPick = { selected: false, note: '' }
+
+type GroupStep =
+  | { kind: 'question'; key: string; variant: string; topic: GroupTopic; topicIndex: number; question: GroupQuestion; index: number; total: number }
+  | { kind: 'interstitial'; vIndex: number }
+  | { kind: 'wrapUp'; key: string; question: GroupQuestion; index: number; total: number }
+
+const topicKey = (variant: string, topic: GroupTopic, q: GroupQuestion) => `${variant}/${topic.id}/${q.id}`
+const wrapUpKey = (q: GroupQuestion) => `wrapUp/${q.id}`
+
+/** 把整場攤平成一步一題,「上一步」才能跨主題、跨版本退回。 */
+function groupSteps(project: UTGroupProject<any>, order: string[]): GroupStep[] {
+  const steps: GroupStep[] = []
+  const total = project.topics.reduce((n, topic) => n + topic.questions.length, 0)
+  order.forEach((variant, vIndex) => {
+    if (vIndex > 0) steps.push({ kind: 'interstitial', vIndex })
+    let index = 0
+    project.topics.forEach((topic, topicIndex) => topic.questions.forEach((question) => {
+      steps.push({ kind: 'question', key: topicKey(variant, topic, question), variant, topic, topicIndex, question, index: index++, total })
+    }))
+  })
+  const wrapUp = project.wrapUp ?? []
+  wrapUp.forEach((question, index) => steps.push({ kind: 'wrapUp', key: wrapUpKey(question), question, index, total: wrapUp.length }))
+  return steps
+}
+
+// ── 選項卡片:整張可點選(複選),附註獨立於勾選狀態、寫了就一定會匯出 ─────────────
+function OptionCard({ label, description, pick, other = false, onChange }: { label: string; description?: string; pick: GroupPick; other?: boolean; onChange: (p: GroupPick) => void }) {
+  const t = tr(useLang())
+  const id = useId()
+  const [noteOpen, setNoteOpen] = useState(false)
+  const showNote = noteOpen || !!pick.note || (other && pick.selected)
+  const { selected } = pick
+  return (
+    <div
+      className="rounded-lg border"
+      style={{
+        borderColor: selected ? 'var(--primary)' : 'var(--color-neutral-5)',
+        backgroundColor: selected ? 'var(--primary-subtle)' : 'var(--surface)',
+        boxShadow: selected ? '0 0 0 1px var(--primary)' : undefined,
+        transition: 'background-color 120ms, border-color 120ms, box-shadow 120ms',
+      }}
+    >
+      <div className="flex items-start gap-2">
+        <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 p-3">
+          <Checkbox
+            id={id}
+            checked={selected}
+            style={{ marginTop: 3 }}
+            onCheckedChange={(v) => {
+              onChange({ ...pick, selected: v === true })
+              if (other) setNoteOpen(v === true)
+            }}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block text-foreground" style={{ fontSize: 15, fontWeight: selected ? 600 : 500, lineHeight: '140%' }}>{label}</span>
+            {description && <span className="mt-0.5 block text-fg-secondary" style={{ fontSize: 12, lineHeight: '145%' }}>{description}</span>}
+          </span>
+        </label>
+        {!other && !showNote && (
+          <Button variant="text" size="sm" startIcon={PencilLine} aria-label={t.grpNoteFor(label)} onClick={() => setNoteOpen(true)} style={{ margin: 8 }}>
+            {t.grpNote}
+          </Button>
+        )}
+      </div>
+      {showNote && (
+        <div className="px-3 pb-3">
+          <Textarea
+            rows={2}
+            style={{ display: 'block' }}
+            autoFocus={noteOpen}
+            aria-label={other ? t.grpOther : t.grpNoteFor(label)}
+            placeholder={other ? t.grpOtherPh : t.grpNotePh}
+            value={pick.note}
+            onChange={(e) => onChange({ selected: other || selected, note: e.target.value })}
+          />
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ── 一題:題目 + 選項卡片(引擎自動附加「其他」)────────────────────────────────
+function GroupQuestionView({ question, picks, columns, onChange }: { question: GroupQuestion; picks: Record<string, GroupPick>; columns: 1 | 2; onChange: (optionId: string, pick: GroupPick) => void }) {
+  const lang = useLang()
+  const t = tr(lang)
+  const promptId = useId()
+  const picked = Object.values(picks).filter((p) => p.selected).length
+  return (
+    <div role="group" aria-labelledby={promptId}>
+      <p id={promptId} className="text-foreground" style={{ fontSize: columns === 2 ? 20 : 16, fontWeight: 600, lineHeight: '145%' }}>{L(question.prompt, lang)}</p>
+      <p className="mt-1 text-fg-secondary" style={{ fontSize: 12 }}>{picked ? t.grpPicked(picked) : t.grpMulti}</p>
+      <div className="mt-3 grid" style={{ gap: 10, alignItems: 'start', gridTemplateColumns: columns === 2 ? 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))' : 'minmax(0, 1fr)' }}>
+        {question.options.map((o) => (
+          <OptionCard key={o.id} label={L(o.label, lang)} description={L(o.description, lang)} pick={picks[o.id] ?? NO_PICK} onChange={(p) => onChange(o.id, p)} />
+        ))}
+        <OptionCard other label={t.grpOther} description={t.grpOtherDesc} pick={picks[OTHER_ID] ?? NO_PICK} onChange={(p) => onChange(OTHER_ID, p)} />
+      </div>
+    </div>
+  )
+}
+
+function GroupNav({ last, onBack, onNext }: { last: boolean; onBack?: () => void; onNext: () => void }) {
+  const t = tr(useLang())
+  return (
+    <div className="flex gap-2">
+      <Button variant="tertiary" disabled={!onBack} onClick={onBack}>{t.grpBack}</Button>
+      <Button variant="primary" className="flex-1" startIcon={last ? Check : ArrowRight} onClick={onNext}>{last ? t.finishSee : t.grpNext}</Button>
+    </div>
+  )
+}
+
+// ── 封面:日期自動帶入、人數選填,不問姓名 ─────────────────────────────────────
+function GroupIntro({ project, order, record, estimatedMinutes, headcount, lang, onLangChange, onHeadcountChange, onStart }: { project: UTGroupProject<any>; order: string[]; record: boolean; estimatedMinutes: number; headcount: number | null; lang: Lang; onLangChange: (l: Lang) => void; onHeadcountChange: (n: number | null) => void; onStart: () => void }) {
+  const t = tr(lang)
+  const id = useId()
+  return (
+    <IntroShell
+      title={project.title} goal={project.goal} badge={t.grpBadge(order.join(' → '))} estTime={t.grpEstTime(estimatedMinutes)}
+      rulesTitle={t.grpRulesTitle} rules={[...t.grpRules, ...(project.instructions ?? []).map((s) => L(s, lang))]} lang={lang} onLangChange={onLangChange}
+    >
+      <IntroRow icon={record ? Video : VideoOff}>
+        <p>{record ? t.grpRecNote : t.grpNoRecNote}</p>
+        {record && <p style={{ color: 'var(--warning-text)', fontWeight: 600 }}>{t.envCaveat}</p>}
+      </IntroRow>
+      <IntroRow icon={CalendarDays} title={t.date}><p className="mt-0.5">{fmtDate(new Date())}</p></IntroRow>
+
+      <label htmlFor={id} className="mt-6 block" style={{ marginBottom: 6, fontSize: 13, fontWeight: 600 }}>{t.grpHeadcount}</label>
+      <NumberInput
+        id={id} inputMode="numeric" placeholder={t.grpHeadcountPh} value={headcount}
+        onChange={(n) => onHeadcountChange(n && n > 0 ? Math.floor(n) : null)}
+        onKeyDown={(e) => { if (e.key === 'Enter') onStart() }}
+      />
+      <Button variant="primary" className="mt-4 w-full" onClick={onStart}>{t.grpStart}</Button>
+    </IntroShell>
+  )
+}
+
+// ── 結果整理:同一題的各版本排在一起,方便比較 ──────────────────────────────────
+type GroupFinding = { topic: string; topicNo: number | null; question: string; variant: string | null; options: ({ label: string } & GroupPick)[] }
+function groupFindings(project: UTGroupProject<any>, order: string[], answers: GroupAnswers, lang: Lang): GroupFinding[] {
+  const t = tr(lang)
+  const options = (q: GroupQuestion, key: string) => [...q.options.map((o) => ({ id: o.id, label: L(o.label, lang) })), { id: OTHER_ID, label: t.grpOther }]
+    .map(({ id, label }) => ({ label, ...(answers[key]?.[id] ?? NO_PICK) }))
+  return [
+    ...project.topics.flatMap((topic, i) => topic.questions.flatMap((q) => order.map((variant) => ({
+      topic: L(topic.title, lang), topicNo: i + 1, question: L(q.prompt, lang), variant, options: options(q, topicKey(variant, topic, q)),
+    })))),
+    ...(project.wrapUp ?? []).map((q) => ({ topic: t.grpWrapUp, topicNo: null, question: L(q.prompt, lang), variant: null, options: options(q, wrapUpKey(q)) })),
+  ]
+}
+
+function GroupResultScreen({ project, order, answers, headcount, startedAt, finishedAt, recording, recordingBlob, onEdit, onReset }: { project: UTGroupProject<any>; order: string[]; answers: GroupAnswers; headcount: number | null; startedAt: Date; finishedAt: Date; recording: boolean; recordingBlob: Blob | null; onEdit: () => void; onReset: () => void }) {
+  const lang = useLang()
+  const t = tr(lang)
+  const findings = groupFindings(project, order, answers, lang)
+  const people = headcount ? t.grpPeople(headcount) : t.blank
+  const orderText = order.map((v) => `${v}(${L(project.variants[v].label, lang)})`).join(' → ')
+  const fileBase = `UT-${project.id}-group-${order.join('')}-${fmtDate(startedAt)}`
+
+  function excel() {
+    downloadExcel(`${fileBase}.xls`, [
+      [t.xName, L(project.title, lang)],
+      [t.xType, t.xTypeGroup],
+      [t.xDate, fmtDateTime(startedAt)],
+      [t.xHeadcount, headcount ?? t.blank],
+      [t.xOrder, orderText],
+      [t.xDurationMin, durationMin(startedAt, finishedAt)],
+      [],
+      [t.xTopic, t.xQuestion, t.xVersion, t.xOption, t.xPicked, t.xNote],
+      ...findings.flatMap((f) => f.options.map((o) => [f.topicNo ? `${f.topicNo}. ${f.topic}` : f.topic, f.question, f.variant ?? '—', o.label, o.selected ? '✓' : '', o.note.trim()])),
+    ])
+  }
+  const shown = (f: GroupFinding) => f.options.filter((o) => o.selected || o.note.trim())
+  function text() {
+    const lines = [
+      `${t.xName}:${L(project.title, lang)}`,
+      `${t.xType}:${t.xTypeGroup}`,
+      `${t.xDate}:${fmtDateTime(startedAt)}`,
+      `${t.xHeadcount}:${people}`,
+      `${t.xOrder}:${orderText}`,
+      `${t.duration}:${t.durationVal(durationMin(startedAt, finishedAt))}`,
+    ]
+    findings.forEach((f, i) => {
+      const prev = findings[i - 1]
+      const newTopic = prev?.topicNo !== f.topicNo
+      if (newTopic) lines.push('', f.topicNo ? `${f.topicNo}. ${f.topic}` : f.topic)
+      if (newTopic || f.variant === order[0] || !f.variant) lines.push(`  ${f.question}`)
+      if (f.variant) lines.push(`    ${t.version} ${f.variant}`)
+      const items = shown(f)
+      if (!items.length) lines.push(`      ${t.grpNonePicked}`)
+      items.forEach((o) => lines.push(`      ${o.selected ? '✓' : `(${t.grpUnpicked})`} ${o.label}${o.note.trim() ? ` — ${o.note.trim().replace(/\n/g, '\n        ')}` : ''}`))
+    })
+    copyToClipboard(lines.join('\n'))
+  }
+  const toasts = useAutoDeliver({ excel, recordingBase: fileBase, recording, recordingBlob, lang })
+
+  return (
+    <>
+      <ResultShell badge={t.grpResultBadge(order.join(' → '))}>
+        <div className="flex items-start gap-3">
+          <h1 className="min-w-0 flex-1 text-foreground" style={{ fontSize: 22, fontWeight: 600, lineHeight: '130%' }}>{L(project.title, lang)}</h1>
+          <Button variant="tertiary" size="sm" startIcon={PencilLine} onClick={onEdit}>{t.grpEdit}</Button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 text-fg-secondary" style={{ fontSize: 13, columnGap: 16, rowGap: 8 }}>
+          <div><span className="text-fg-muted">{t.date}:</span> {fmtDateTime(startedAt)}</div>
+          <div><span className="text-fg-muted">{t.xHeadcount}:</span> {people}</div>
+          <div style={{ gridColumn: '1 / -1' }}><span className="text-fg-muted">{t.version}:</span> {orderText}</div>
+          <div><span className="text-fg-muted">{t.duration}:</span> {t.durationVal(durationMin(startedAt, finishedAt))}</div>
+        </div>
+
+        {findings.map((f, i) => {
+          const newTopic = findings[i - 1]?.topicNo !== f.topicNo
+          const newQuestion = newTopic || f.variant === order[0] || !f.variant
+          const items = shown(f)
+          return (
+            <div key={i}>
+              {newTopic && (
+                <p className="border-b border-border pb-2 text-foreground" style={{ marginTop: 28, fontSize: 15, fontWeight: 700, lineHeight: '145%' }}>
+                  {f.topicNo ? `${f.topicNo}. ${f.topic}` : f.topic}
+                </p>
+              )}
+              {newQuestion && <p className="mt-4 text-foreground" style={{ fontSize: 14, fontWeight: 600, lineHeight: '145%' }}>{f.question}</p>}
+              <div className="mt-2 flex items-start gap-3">
+                {f.variant && <Chip tone="info" className="shrink-0">{t.version} {f.variant}</Chip>}
+                <ul className="min-w-0 flex-1 space-y-2" style={{ fontSize: 13, lineHeight: '150%' }}>
+                  {!items.length && <li className="text-fg-muted">{t.grpNonePicked}</li>}
+                  {items.map((o, j) => (
+                    <li key={j}>
+                      <span className={o.selected ? 'text-foreground' : 'text-fg-secondary'} style={{ fontWeight: o.selected ? 600 : 400 }}>
+                        {o.label}{!o.selected && `(${t.grpUnpicked})`}
+                      </span>
+                      {o.note.trim() && <p className="whitespace-pre-wrap text-fg-secondary">{o.note.trim()}</p>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          )
+        })}
+      </ResultShell>
+      <ResultActionBar onExcel={excel} onCopyText={text} onReset={onReset} title={t.grpNoticeTitle} desc={t.grpNoticeDesc} />
+      <ToastHost toasts={toasts} />
+    </>
+  )
+}
+
+// ── 整場流程(封面 → 逐題討論 → 結果)──────────────────────────────────────────
+function GroupSession({ project, order, record, estimatedMinutes, lang, onLangChange, onReset }: { project: UTGroupProject<any>; order: string[]; record: boolean; estimatedMinutes: number; lang: Lang; onLangChange: (l: Lang) => void; onReset: () => void }) {
+  const t = tr(lang)
+  const steps = groupSteps(project, order)
+  const [phase, setPhase] = useState<'intro' | 'run' | 'done'>('intro')
+  const [stepIndex, setStepIndex] = useState(0)
+  const [headcount, setHeadcount] = useState<number | null>(null)
+  const [answers, setAnswers] = useState<GroupAnswers>({})
+  const [showHint, setShowHint] = useState(true)
+  const [span, setSpan] = useState({ start: new Date(), end: new Date() })
+  const [recordingBlob, setRecordingBlob] = useState<Blob | null>(null)
+  const [edited, setEdited] = useState(false)
+  const rec = useScreenRecorder()
+  const step = steps[stepIndex]
+  const variant = step?.kind === 'question' ? step.variant : null
+
+  // prototype 只在換版本時重畫:主持人打附註時才不會卡。操作事件在團體情境用不到。
+  const prototype = useMemo(
+    () => (variant ? project.variants[variant].render({ onAction: () => {} }) : null),
+    [project, variant],
+  )
+
+  // 會議筆記只存在這個分頁,討論途中誤關或重整要先提醒。
+  useEffect(() => {
+    if (phase !== 'run') return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [phase])
+
+  // 只在第一次到結果頁時停止錄影;之後返回修改不會再錄。
+  useEffect(() => { if (phase === 'done' && !edited) rec.stop().then(setRecordingBlob) }, [phase]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (phase === 'intro') {
+    return (
+      <GroupIntro
+        project={project} order={order} record={record} estimatedMinutes={estimatedMinutes}
+        headcount={headcount} lang={lang} onLangChange={onLangChange} onHeadcountChange={setHeadcount}
+        onStart={() => { if (record) rec.start(); setSpan({ start: new Date(), end: new Date() }); setPhase('run') }}
+      />
+    )
+  }
+  if (phase === 'done') {
+    return (
+      <GroupResultScreen
+        project={project} order={order} answers={answers} headcount={headcount} startedAt={span.start} finishedAt={span.end}
+        recording={record && rec.started && !edited} recordingBlob={recordingBlob}
+        onEdit={() => { setEdited(true); setRecordingBlob(null); setPhase('run') }} onReset={onReset}
+      />
+    )
+  }
+
+  const last = stepIndex === steps.length - 1
+  const back = stepIndex > 0 ? () => setStepIndex(stepIndex - 1) : undefined
+  function next() {
+    if (!last) { setStepIndex(stepIndex + 1); return }
+    setSpan((s) => ({ ...s, end: new Date() }))
+    setPhase('done')
+  }
+
+  if (step.kind === 'interstitial') {
+    const nextV = order[step.vIndex]
+    return <Interstitial badge={t.variantDone(order[step.vIndex - 1], step.vIndex, order.length)} next={nextV} body={t.grpInterBody(nextV)} onNext={next} onBack={back} />
+  }
+
+  const { key, question } = step
+  const questionView = (columns: 1 | 2) => (
+    <GroupQuestionView
+      key={key} question={question} picks={answers[key] ?? {}} columns={columns}
+      onChange={(optionId, pick) => setAnswers((prev) => ({ ...prev, [key]: { ...prev[key], [optionId]: pick } }))}
+    />
+  )
+  if (step.kind === 'wrapUp') {
+    return (
+      <CenterScroll>
+        <div className="w-full rounded-xl border border-border bg-surface p-8" style={{ maxWidth: 840, boxShadow: SHADOW }}>
+          <Chip tone="info" className="mb-3">{t.grpWrapUp} {step.index + 1} / {step.total}</Chip>
+          {questionView(2)}
+          <div className="mt-6"><GroupNav last={last} onBack={back} onNext={next} /></div>
+        </div>
+      </CenterScroll>
+    )
+  }
+  return (
+    <div className="relative h-screen w-full">
+      <div key={step.variant} className="h-full w-full">{prototype}</div>
+      <FloatingStatus variant={step.variant} />
+      <FloatingPanel
+        title={t.grpPanel} count={`${step.index + 1} / ${step.total}`} width={420}
+        dragHint={t.grpDragHint} showHint={showHint} onDismissHint={() => setShowHint(false)}
+      >
+        <div key={key} className="min-h-0 flex-1 overflow-y-auto p-4">
+          <ProgressBar value={(step.index / step.total) * 100} height={6} />
+          <p className="mt-3 text-fg-secondary" style={{ fontSize: 12 }}>{t.grpTopic(step.topicIndex + 1, project.topics.length)}</p>
+          <p className="text-foreground" style={{ fontSize: 14, fontWeight: 500, lineHeight: '150%' }}>{L(step.topic.title, lang)}</p>
+          {step.topic.hint && <p className="mt-1 text-fg-secondary" style={{ fontSize: 12, lineHeight: '145%' }}>{L(step.topic.hint, lang)}</p>}
+          <div className="mt-3 border-t border-border pt-3">{questionView(1)}</div>
+        </div>
+        <div className="shrink-0 border-t border-border p-3"><GroupNav last={last} onBack={back} onNext={next} /></div>
+      </FloatingPanel>
+    </div>
+  )
+}
+
+// ── 對外:團體易用性測試 ────────────────────────────────────────────────────
+export function UsabilityTestGroup<A>({ project, order, password, record = false, defaultLang = 'zh', estimatedMinutes = 30 }: { project: UTGroupProject<A>; /** 討論順序,預設依 variants 的順序;只看一版就給一個。 */ order?: string[]; password?: string; record?: boolean; defaultLang?: Lang; estimatedMinutes?: number }) {
+  const [lang, setLang] = useState<Lang>(defaultLang)
+  const [unlocked, setUnlocked] = useState(!password)
+  const [session, setSession] = useState(0)
+  return (
+    <EngineRoot lang={lang}>
+      {unlocked
+        ? <GroupSession key={session} project={project} order={order ?? Object.keys(project.variants)} record={record} estimatedMinutes={estimatedMinutes} lang={lang} onLangChange={setLang} onReset={() => setSession((n) => n + 1)} />
+        : <PasswordGate password={password ?? ''} lang={lang} onUnlock={() => setUnlocked(true)} />}
+    </EngineRoot>
+  )
 }

@@ -1,11 +1,11 @@
 ---
 name: apply-ut-model-a
-description: 把「易用性測試模型 A(A/B/C 易用性測)」套到一個 prototype 上,產出可跑的 Storybook 測試。當使用者說「我想用測試模型 A 套到某個 prototype」「幫某某的 prototype 建一個 A/B 易用性測試」「set up usability test for this prototype」時使用。需要 prototype 的原始碼在 repo 內(光有 Netlify 網址不夠)。
+description: 把「易用性測試模型 A」套到一個 prototype 上,產出可跑的 Storybook 測試,支援個人易用性測試(受測者自己操作,可比 A/B/C)與團體易用性測試(會議中由主持人操作、代大家勾選意見)。當使用者說「我想用測試模型 A 套到某個 prototype」「幫某某的 prototype 建一個 A/B 易用性測試」「我要在會議上帶大家測這個 prototype」「set up usability test for this prototype」時使用。需要 prototype 的原始碼在 repo 內(光有 Netlify 網址不夠)。
 ---
 
 # 套用測試模型 A(ut-model-a)
 
-把鎖定的測試引擎 `ut-model-a` 套到一個 prototype,長出一個可跑的 A/B(/C)易用性測試 story。**引擎本體不改**,你只產出 config(目標 + 任務 + 變體 adapter)。
+把鎖定的測試引擎 `ut-model-a` 套到一個 prototype,長出一個可跑的易用性測試 story(個人或團體情境)。**引擎本體不改**,你只產出 config(目標 + 任務 + 變體 adapter)。
 
 ## 鐵則(每次都要遵守)
 
@@ -21,10 +21,19 @@ description: 把「易用性測試模型 A(A/B/C 易用性測)」套到一個 pr
 
 ## 1. 跟使用者釐清(問完才動手)
 
+- **測試情境(第一題,必問)**:用 `AskUserQuestion` 問「這次測試會怎麼進行?」。使用者一開始就講明的話直接照做,不用再問。
+
+  | 選項 | 說明(寫進 description) |
+  |---|---|
+  | 個人易用性測試 | 受測者一個人操作 prototype 並自己填答;看任務有沒有做對、覺得多容易 |
+  | 團體易用性測試(會議) | 主持人在會議中一人操作 prototype,帶大家討論,並代為勾選選項、記錄意見 |
+
+  選**團體** → 第 2、3 步照做後改走 **4T**,不要用第 4、4b、4c 步的任務、量表與問卷設定。
 - 受測 prototype 是哪個(`apps/<app>` 路徑 / 元件)?
 - 測試目標一句話?(要驗證什麼設計假設)
 - 要比幾個版本、各版的**設計差異**是什麼?(A=基底、B=…、C=…)
-- 幾個任務?每個任務「做對」的定義是什麼操作?
+- (個人)幾個任務?每個任務「做對」的定義是什麼操作?
+- (團體)要帶大家看哪幾段畫面?每段想問什麼?選項可以由你先草擬,**列出來給使用者確認後再動手**。
 - 測試密碼(預設 `0000`)。
 - **要不要錄影(必問,可複選)**:用 `AskUserQuestion`、`multiSelect: true` 問「要產生哪些測試連結?」。使用者一開始就講明的話直接照做,不用再問。
 
@@ -32,6 +41,8 @@ description: 把「易用性測試模型 A(A/B/C 易用性測)」套到一個 pr
   |---|---|
   | 錄影版 | 開始時會請受測者分享畫面,錄下畫面 + 講話聲,結束自動下載錄影檔與 Excel |
   | 不錄影版 | 不會跳出分享畫面;仍會請求麥克風權限做放聲思考逐字稿,結束自動下載 Excel |
+
+  團體情境的「不錄影版」完全不要求麥克風,也沒有逐字稿,說明文字要照這個改。
 
   **只產出有勾選的版本**(兩個都勾才產兩份),不要自作主張多產另一種。
 
@@ -48,7 +59,7 @@ export type MyAction =
   | { type: 'open-room'; roomId: string; unread: boolean }
   | { type: 'submit-form' }
 ```
-在 prototype 對應互動處呼叫 `onAction({ type: 'open-room', ... })`。`onAction` 為 optional,base story 不傳時完全不影響行為。
+(團體情境沒有成敗判定,第 2 點可省略。)在 prototype 對應互動處呼叫 `onAction({ type: 'open-room', ... })`。`onAction` 為 optional,base story 不傳時完全不影響行為。
 
 ## 3. 寫變體 adapter(消費端,薄薄一層)
 
@@ -64,7 +75,7 @@ export function myVariant(label: string, config: MyVariantConfig): UTVariant<MyA
 }
 ```
 
-## 4. 寫測試 config + story
+## 4. 個人情境:寫測試 config + story
 
 `apps/<app>/src/ut/<name>.stories.tsx`:
 ```tsx
@@ -134,8 +145,7 @@ postTaskSurvey: [
     anchors: { min: '非常困難', max: '非常容易' } },
 ],
 postTestSurvey: [
-  { id: 'like', questionType: 'writtenResponse', prompt: '最喜歡的部分是什麼?', minChars: 25 },
-  { id: 'change', questionType: 'writtenResponse', prompt: '如果可以改一件事,你會改什麼?', minChars: 25 },
+  { id: 'like', questionType: 'writtenResponse', prompt: '這幾個版本中,哪一個比較好用?可以說說原因嗎?', required: false },
 ],
 ```
 單一任務想問不同題 → 在該 `task.postTask` 放題目(覆寫 project 預設)。
@@ -155,12 +165,83 @@ postTestSurvey: [
 - **結果頁動作列**:匯出 Excel / 複製文字 / 重新測試 + 交回提醒已固定在結果頁底部(引擎內建),不需自己加。
 - **結果只存在受測者本機**:引擎不會把結果送到任何後端,摘要頁自動下載 Excel(錄影版另有 webm),由受測者交回。不要加 `submit`(已停用,傳了也沒作用)。
 
+## 4T. 團體情境:寫討論主題 + story
+
+用 `UsabilityTestGroup`。流程:封面(日期自動帶入、人數選填、不問姓名)→ 每個版本逐題討論 → 總結討論 → 結果頁自動下載 Excel。variants 沿用第 3 步的 adapter。
+
+`apps/<app>/src/ut/<name>Group.stories.tsx`:
+```tsx
+import type { Meta, StoryObj } from '@storybook/react'
+import { UsabilityTestGroup, type UTGroupProject } from 'ut-model-a'
+import { myVariant, type MyAction } from './<name>Adapter'
+
+const project: UTGroupProject<MyAction> = {
+  id: '<kebab-id>-group',
+  title: { zh: 'UT – <測試名稱>(團體)', en: 'UT – <name> (group)' },
+  goal: { zh: '<這場討論要得到什麼結論>', en: '…' },
+  topics: [
+    {
+      id: 'topic1',
+      title: { zh: '<主持人要打開 / 展示哪段畫面>', en: '…' },
+      hint: { zh: '<給主持人的操作或追問提示,可省略>', en: '…' },
+      questions: [
+        {
+          id: 'q1',
+          prompt: { zh: '看到這個畫面,大家的感覺比較接近哪些?', en: '…' },
+          options: [
+            { id: 'clear', label: { zh: '一眼就知道要點哪裡', en: '…' } },
+            { id: 'lost', label: { zh: '找不到下一步在哪裡', en: '…' }, description: { zh: '<可省略的補充>', en: '…' } },
+          ],
+        },
+      ],
+    },
+  ],
+  // 全部版本看完後才問的題目(可省略)。
+  wrapUp: [
+    {
+      id: 'pick',
+      prompt: { zh: '整體來說,哪個版本比較適合我們的產品?', en: '…' },
+      options: [
+        { id: 'A', label: { zh: '版本 A:<差異>', en: '…' } },
+        { id: 'B', label: { zh: '版本 B:<差異>', en: '…' } },
+        { id: 'same', label: { zh: '差不多', en: '…' } },
+      ],
+    },
+  ],
+  variants: { A: myVariant('<差異>', { /* config */ }), B: myVariant('<差異>', { /* config */ }) },
+}
+
+const meta: Meta<typeof UsabilityTestGroup> = {
+  title: 'UT/<測試名稱>(團體)',
+  component: UsabilityTestGroup,
+  parameters: { layout: 'fullscreen' },
+}
+export default meta
+type Story = StoryObj<typeof UsabilityTestGroup>
+
+// 有勾「錄影版」才產:
+export const GroupRecorded: Story = { name: '團體測試 · 錄影', render: () => <UsabilityTestGroup project={project} order={['A', 'B']} record /> }
+// 有勾「不錄影版」才產:
+export const Group: Story = { name: '團體測試 · 不錄影', render: () => <UsabilityTestGroup project={project} order={['A', 'B']} /> }
+```
+
+規則:
+- **每一題都是可複選的選項卡片**,不要放量表、評分或 `writtenResponse`(型別也不支援)。
+- **不要自己加「其他」**:引擎會自動附加,每張卡片也都內建附註。純開放題就把 `options` 留空陣列,只會出現「其他」。
+- 選項每題 3–5 個、彼此不重疊,**正面與負面數量相當**,寫具體感受或行為,不寫「很好 / 不好」。
+- 每個主題至少一題;整場(主題題數 × 版本數 + 總結)建議 12 題以內。
+- 每個版本都會問同一組主題,結果頁與 Excel 會把同一題的各版本排在一起比較。
+- 通常一場會議只需要一個順序;使用者說會辦多場,才用 `counterbalancedOrders` 讓各場順序不同。
+- 封面內建主持須知,只有這場特有的提醒才寫進 `instructions`(可省略)。
+- `estimatedMinutes` 預設 30,依題數調整。
+
 ## 5. 驗證
 
 - `npm run typecheck` 綠
 - `npm run storybook` → 打開 `UT/<測試名稱>` → 走完 intro → 任務 → 結果頁
-- 任務 `check` 要對著「真的做對的操作」回 `ok:true`,光按完成不該成功
+- (個人)任務 `check` 要對著「真的做對的操作」回 `ok:true`,光按完成不該成功
+- (團體)勾選、附註、「其他」都填一次,按「上一步」回去內容還在,結果頁與 Excel 都看得到
 
 ## 6. 修改任務
 
-任務、目標、變體都在消費端的 `*.stories.tsx` / `*Adapter.tsx`,隨時可改 —— 改 config 不動引擎。引擎要升級時 `npm update ut-model-a`。
+任務、主題、目標、變體都在消費端的 `*.stories.tsx` / `*Adapter.tsx`,隨時可改 —— 改 config 不動引擎。引擎要升級時 `npm update ut-model-a`。

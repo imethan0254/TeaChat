@@ -33,15 +33,17 @@
 
 ### 3. 跑 skill `/apply-ut-model-a`
 照問答回答:
+- **測試情境**:個人易用性測試(受測者自己操作),或團體易用性測試(會議中由主持人操作、代大家勾選)
 - 測試目標(一句話)
 - 要比哪幾版、每版設計差在哪(A = 基底、B = …、C = …)
-- 任務清單 + 每個任務「做對」的定義(對應哪個操作)
-- 要不要問卷(SEQ / 開放題)
+- 個人:任務清單 + 每個任務「做對」的定義(對應哪個操作),要不要問卷(SEQ / 開放題)
+- 團體:要帶大家看哪幾段畫面、每段想問什麼(選項可以請 Claude 先草擬)
 - 要產生哪些測試連結(可複選):**錄影版** / **不錄影版**,只會產出你勾選的
 
 ### 4. Claude 自動產生兩個檔(之後可隨時改)
 - `apps/<name>/src/ut/<name>Adapter.tsx` — 把你的 prototype 包成變體,並吐 `onAction` 操作事件
 - `apps/<name>/src/ut/<name>.stories.tsx` — `UTProject`:目標 / 任務 / 變體 / 問卷;錄影版的 story 會加 `record`,不錄影版不加
+- 團體情境的 story 是 `<name>Group.stories.tsx`,內容是討論主題與選項,沒有任務判定與量表
 
 ### 5. 本機驗證 + 改任務
 - `npm run storybook` → 打開 `UT/<你的測試>` → 跑一遍,確認任務判定、問卷、錄影都正確
@@ -60,7 +62,7 @@ A→B→C 多版流程 · 懸浮任務面板 · **依實際操作判定成敗** 
 
 ---
 
-## 對外契約(你只填這些,引擎負責其餘)
+## 對外契約(個人情境;團體情境見 `packages/ut-model-a/README.md`)
 
 ```ts
 import { UsabilityTest, UsabilityTestAB, type UTProject } from 'ut-model-a'

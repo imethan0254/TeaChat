@@ -3,7 +3,16 @@
 **易用性測試模型 A** — 一個版本鎖定、可重用的 A/B(/C)易用性測試引擎。
 使用者可以拿它套自己的 prototype,**改不到引擎本體**,只填「測試目標 + 任務 + 變體」。
 
-## 引擎包了什麼(你不用自己做)
+## 兩種測試情境
+
+| 情境 | 誰操作 | 怎麼收意見 | 元件 |
+|---|---|---|---|
+| **個人易用性測試** | 受測者自己 | 依實際操作判定任務成敗 + 問卷 | `UsabilityTest` / `UsabilityTestAB` |
+| **團體易用性測試** | 會議主持人一人 | 主持人帶大家討論,代為勾選選項卡片、寫附註 | `UsabilityTestGroup` |
+
+兩種情境共用同一組 `variants`。團體情境的寫法見[下方](#團體易用性測試會議由主持人操作)。
+
+## 個人情境:引擎包了什麼(你不用自己做)
 
 - 測試前 intro 畫面(測試名稱 / 目標 / 須知 / 受測者姓名)+ 密碼閘門
 - 進行中右下角**可拖曳懸浮任務面板**、左上角版本/錄音狀態列
@@ -29,6 +38,7 @@ npm install react react-dom @qijenchen/design-system lucide-react
 - React 18+(建議 19)
 - **Tailwind v4**,且載入 DS 的 token CSS(`--color-*` / `--space-*` 等)——沒有 token,元件會變成無樣式/破版
 - `@qijenchen/design-system`(public npm 可直接裝)與 `lucide-react`
+- CSS 有用 `@source` 掃描 DS 原始碼(DS 元件本來就需要);自 0.1.2 起**不用**再另外掃描本套件
 
 > 最省事的方式:直接 fork「ds-product-template」,Tailwind + DS tokens 已配好;或在你既有的 DS-based 專案裡安裝本套件。純 HTML / 非 DS 技術棧**不適用**。
 
@@ -86,12 +96,50 @@ import { UsabilityTest, UsabilityTestAB } from 'ut-model-a'
 |---|---|
 | `UsabilityTest({ project, variant, password?, record?, defaultLang?, estimatedMinutes? })` | 單版本流程 |
 | `UsabilityTestAB({ project, order?, password?, record?, defaultLang?, estimatedMinutes? })` | 多版本綜合流程(預設 `order=['A','B']`) |
+| `UsabilityTestGroup({ project, order?, password?, record?, defaultLang?, estimatedMinutes? })` | 團體易用性測試(預設 `order` = variants 的順序、`estimatedMinutes=30`) |
+| `UTGroupProject<A>` / `GroupTopic` / `GroupQuestion` / `GroupOption` | 團體情境的對外型別 |
 | `UTProject<A>` / `UTask<A>` / `UTVariant<A>` | 對外型別,`A` = 你的操作事件 union |
 | `counterbalancedOrders(variants)` | 產生平衡順序集合(見下) |
 
 `password` 是**選用**的元件層密碼閘門(不傳 = 不擋)。在 Storybook 中**不要**用它(會出現在 Controls 而外洩);請改在 `.storybook/preview.tsx` 用 preview decorator 綁一個 Storybook 維度的密碼(預設 `0000`)—— 這樣鎖在 Storybook 層、不會出現在 story Controls。真正要鎖死(防繞過)請用 Netlify Basic Password(edge 層)。
 
 **結果不會送到任何後端**:只在受測者的瀏覽器產生 Excel / 文字匯出(錄影版另有 webm)。舊版的 `submit` prop 已停用,傳了也沒作用。
+
+## 團體易用性測試(會議,由主持人操作)
+
+會議中由主持人一人操作 prototype,帶大家逐題討論並代為勾選。沒有任務成敗、沒有量表,每一題都是可複選的選項卡片。
+
+```tsx
+import { UsabilityTestGroup, type UTGroupProject } from 'ut-model-a'
+
+const project: UTGroupProject<MyAction> = {
+  id: 'my-group-test',
+  title: 'UT – 我的團體測試',
+  goal: '這場討論要得到什麼結論',
+  topics: [
+    { id: 'home', title: '打開首頁,停在列表', hint: '先讓大家安靜看 10 秒',
+      questions: [
+        { id: 'feel', prompt: '看到這個畫面,大家的感覺比較接近哪些?',
+          options: [
+            { id: 'clear', label: '一眼就知道要點哪裡' },
+            { id: 'lost', label: '找不到下一步在哪裡', description: '按鈕不明顯' },
+          ] },
+      ] },
+  ],
+  wrapUp: [ /* 全部版本看完後的總結題目,格式同 questions,可省略 */ ],
+  variants: { /* 與個人情境相同 */ },
+}
+
+<UsabilityTestGroup project={project} order={['A', 'B']} />
+```
+
+- **封面**:日期自動帶入、參與人數選填,不問姓名與 email;內建主持須知。
+- **主持面板**:可拖曳、可收合,討論時 prototype 一直看得到、也能操作。
+- **選項卡片**:整張可點、可複選,每張都有附註;最後一張固定是引擎附加的「其他」(可手寫),不用自己列。
+- **上一步**:可跨主題、跨版本退回,已填內容都會保留;結果頁也能「返回修改」。
+- **結果**:同一題的各版本排在一起比較,自動下載 Excel(含沒勾選的選項與所有附註)。
+- **不錄音、不用語音辨識**;只有加 `record` 才會錄畫面與現場聲音,封面會提醒先取得與會者同意。
+- 內容只存在主持人的瀏覽器分頁,討論途中關閉或重整會先跳出提醒。
 
 ## 摘要頁自動交付(Excel + 螢幕錄製)
 
@@ -125,8 +173,7 @@ const project: UTProject<MyAction> = {
   ],
   // 整場測試結束、結果頁前彈出一次
   postTestSurvey: [
-    { id: 'like', questionType: 'writtenResponse', prompt: '這次體驗中你最喜歡的部分是什麼?', minChars: 25 },
-    { id: 'change', questionType: 'writtenResponse', prompt: '如果可以改一件事,你會改什麼?', minChars: 25 },
+    { id: 'like', questionType: 'writtenResponse', prompt: '這幾個版本中,哪一個比較好用?可以說說原因嗎?', required: false },
   ],
   tasks: [
     { id: 't1', title: '…', check: (a) => …,
