@@ -1,12 +1,14 @@
 # 把 UT 測試引擎發佈到 npm(讓別的專案也能 `npm install`)
 
-讓 `ut-model-a` 上架公開 npm,之後任何 DS-based 專案都能
+> **2026-12-30 起已搬家**:引擎和 skill 改在私有 repo `imethan0254/ut-model` 維護,推上那裡的 `main` 就會自動發佈到 npm。
+> 本 repo 不再發佈;`packages/ut-model-a/` 停在 0.1.2,只給本 repo 的既有測試使用。
+> 「一」「二」的設定步驟僅供參考(現在的 workflow 是 `ut-model` 的 `publish.yml`);「三」「四」的安裝與自動更新仍然適用。
+
+讓 `ut-model-a` 上架公開 npm,之後任何 React 專案都能
 `npm install ut-model-a` 套用你的測試引擎(套得到、改不到引擎,
 所有客製仍在消費端寫 config)。
 
-> 前提:消費端專案必須是 **React 18+ / Tailwind v4 / `@qijenchen/design-system`** 技術棧。
-> DS 與本套件都在 **public npm**,免私有 registry、免 token 即可安裝。
-> 純 HTML / 非 DS 技術棧不適用(那要另做「不依賴 DS 的獨立版」)。
+> 前提:消費端專案是 **React 18+**。0.1.3 起外觀由引擎自帶,不需要 design system 或 Tailwind。
 
 ---
 
@@ -47,15 +49,13 @@
 
 ## 三、消費端怎麼用(給同事的安裝說明)
 
-在對方的 DS-based 專案裡:
+在對方的 React 專案裡:
 
 ```bash
 npm install ut-model-a
-npm install react react-dom @qijenchen/design-system lucide-react   # peer deps
 ```
 
-確認專案已具備 **Tailwind v4 + DS token CSS**(沒有 token 會破版;最省事是直接
-fork ds-product-template)。接著照 `packages/ut-model-a/README.md` 寫 `UTProject`
+接著照 [npm 頁面的說明](https://www.npmjs.com/package/ut-model-a) 寫 `UTProject`
 config + variant adapter,然後:
 
 ```tsx
