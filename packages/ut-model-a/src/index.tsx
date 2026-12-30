@@ -848,21 +848,27 @@ function isAnswerValid(q: SurveyQuestion, value: number | string | undefined): b
   return text.length >= (q.minChars ?? 0)
 }
 
+/** 問卷填寫中的內容(key = 題目 id)。 */
+type SurveyDraft = Record<string, number | string>
+
 function SurveyStep({
-  badge, title, questions, submitLabel, presentation = 'screen', onSubmit, onBack, backLabel,
+  badge, title, questions, submitLabel, presentation = 'screen', initialDraft, onSubmit, onBack, backLabel,
 }: {
   badge: string
   title: string
   questions: SurveyQuestion[]
   submitLabel?: string
   presentation?: 'screen' | 'overlay'
+  /** 先前填到一半的內容。 */
+  initialDraft?: SurveyDraft
   onSubmit: (answers: SurveyAnswer[]) => void
-  onBack?: () => void
+  /** 離開但不送出;帶出目前內容,讓呼叫端保留。 */
+  onBack?: (draft: SurveyDraft) => void
   backLabel?: string
 }) {
   const lang = useLang()
   const t = tr(lang)
-  const [values, setValues] = useState<Record<string, number | string>>({})
+  const [values, setValues] = useState<SurveyDraft>(initialDraft ?? {})
   const valid = questions.every((q) => isAnswerValid(q, values[q.id]))
 
   function submit() {
@@ -887,7 +893,7 @@ function SurveyStep({
       </div>
       <Button variant="primary" className="mt-6 w-full" disabled={!valid} onClick={submit}>{submitLabel ?? t.submit}</Button>
       {onBack && (
-        <Button variant="ghost" className="mt-2 w-full" onClick={onBack}>{backLabel ?? t.backToTask}</Button>
+        <Button variant="ghost" className="mt-2 w-full" onClick={() => onBack(values)}>{backLabel ?? t.backToTask}</Button>
       )}
     </div>
   )
@@ -932,6 +938,7 @@ function RunPhase<A>({ project, variant, onDone }: { project: UTProject<A>; vari
   const startedRef = useRef<Date>(new Date())
   const [index, setIndex] = useState(0)
   const [surveyIdx, setSurveyIdx] = useState<number | null>(null)
+  const [draft, setDraft] = useState<SurveyDraft>({}) // 目前這個任務填到一半的問卷
   const rec = useThinkAloud(lang)
 
   useEffect(() => { rec.start() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -981,8 +988,9 @@ function RunPhase<A>({ project, variant, onDone }: { project: UTProject<A>; vari
     advanceOrFinish()
   }
 
-  // 誤觸「完成」時:撤銷剛記下的這筆任務結果,還原操作起點,回到任務繼續做。
-  function backToTask() {
+  // 誤觸「完成」時:撤銷剛記下的這筆任務結果,還原操作起點,回到任務繼續做;已填的問卷內容保留。
+  function backToTask(filled: SurveyDraft) {
+    setDraft(filled)
     outcomesRef.current.pop()
     taskStartRef.current = prevTaskStartRef.current
     setSurveyIdx(null)
@@ -992,6 +1000,7 @@ function RunPhase<A>({ project, variant, onDone }: { project: UTProject<A>; vari
     const task = project.tasks[index]
     surveysRef.current.push({ taskId: task.id, taskTitle: L(task.title, lang), answers })
     setSurveyIdx(null)
+    setDraft({})
     advanceOrFinish()
   }
 
@@ -1010,6 +1019,7 @@ function RunPhase<A>({ project, variant, onDone }: { project: UTProject<A>; vari
           questions={postTaskQuestionsFor(project, surveyTask)}
           submitLabel={t.postTaskSubmit}
           presentation="overlay"
+          initialDraft={draft}
           onSubmit={onSurveySubmit}
           onBack={backToTask}
           backLabel={t.backToTask}
